@@ -8,6 +8,19 @@ import { Form41Return } from '../tax/form41-return.entity';
 import { TaxFilingStatus } from '../tax/tax.utils';
 import dayjs from 'dayjs';
 
+const REVENUE_STATUSES = [
+  InvoiceStatus.ACCEPTED,
+  InvoiceStatus.PAID,
+  InvoiceStatus.SUBMITTED,
+];
+
+const INV_REVENUE_EXPR = "COALESCE(SUM(CASE WHEN i.type = 'c' THEN -i.total ELSE i.total END), 0)";
+const INV_VAT_EXPR = "COALESCE(SUM(CASE WHEN i.type = 'c' THEN -i.totalTax ELSE i.totalTax END), 0)";
+const PORTAL_REVENUE_EXPR =
+  "COALESCE(SUM(CASE WHEN LOWER(COALESCE(p.typeName, '')) = 'c' THEN -p.total ELSE p.total END), 0)";
+const PORTAL_VAT_EXPR =
+  "COALESCE(SUM(CASE WHEN LOWER(COALESCE(p.typeName, '')) = 'c' THEN -GREATEST(p.total - p.netAmount, 0) ELSE GREATEST(p.total - p.netAmount, 0) END), 0)";
+
 export const dashboardService = {
   async getMetrics(companyId: string) {
     const repo = AppDataSource.getRepository(Invoice);
@@ -37,20 +50,19 @@ export const dashboardService = {
       repo.count({ where: { companyId, status: InvoiceStatus.OVERDUE } }),
       repo
         .createQueryBuilder('i')
-        .select('SUM(i.total)', 'revenue')
-        .addSelect('SUM(i.totalTax)', 'vat')
+        .select(INV_REVENUE_EXPR, 'revenue')
+        .addSelect(INV_VAT_EXPR, 'vat')
         .where('i.companyId = :companyId', { companyId })
         .andWhere('i.issueDate BETWEEN :s AND :e', { s: startOfMonth, e: endOfMonth })
-        .andWhere('i.status IN (:...statuses)', {
-          statuses: [InvoiceStatus.ACCEPTED, InvoiceStatus.PAID, InvoiceStatus.SUBMITTED],
-        })
+        .andWhere('i.status IN (:...statuses)', { statuses: REVENUE_STATUSES })
         .getRawOne<{ revenue: string | null; vat: string | null }>(),
       repo
         .createQueryBuilder('i')
-        .select('SUM(i.total)', 'revenue')
-        .addSelect('SUM(i.totalTax)', 'vat')
+        .select(INV_REVENUE_EXPR, 'revenue')
+        .addSelect(INV_VAT_EXPR, 'vat')
         .where('i.companyId = :companyId', { companyId })
         .andWhere('YEAR(i.issueDate) = YEAR(CURRENT_DATE())')
+        .andWhere('i.status IN (:...statuses)', { statuses: REVENUE_STATUSES })
         .getRawOne<{ revenue: string | null; vat: string | null }>(),
       portalRepo
         .createQueryBuilder('p')
@@ -80,8 +92,8 @@ export const dashboardService = {
         .getCount(),
       portalRepo
         .createQueryBuilder('p')
-        .select('SUM(p.total)', 'revenue')
-        .addSelect('SUM(GREATEST(p.total - p.netAmount, 0))', 'vat')
+        .select(PORTAL_REVENUE_EXPR, 'revenue')
+        .addSelect(PORTAL_VAT_EXPR, 'vat')
         .where('p.companyId = :companyId', { companyId })
         .andWhere("p.direction = 'Sent'")
         .andWhere("p.status = 'Valid'")
@@ -92,8 +104,8 @@ export const dashboardService = {
         .getRawOne<{ revenue: string | null; vat: string | null }>(),
       portalRepo
         .createQueryBuilder('p')
-        .select('SUM(p.total)', 'revenue')
-        .addSelect('SUM(GREATEST(p.total - p.netAmount, 0))', 'vat')
+        .select(PORTAL_REVENUE_EXPR, 'revenue')
+        .addSelect(PORTAL_VAT_EXPR, 'vat')
         .where('p.companyId = :companyId', { companyId })
         .andWhere("p.direction = 'Sent'")
         .andWhere("p.status = 'Valid'")
@@ -129,18 +141,19 @@ export const dashboardService = {
       AppDataSource.getRepository(Invoice)
         .createQueryBuilder('i')
         .select("DATE_FORMAT(i.issueDate, '%Y-%m')", 'month')
-        .addSelect('SUM(i.total)', 'revenue')
-        .addSelect('SUM(i.totalTax)', 'vat')
+        .addSelect(INV_REVENUE_EXPR, 'revenue')
+        .addSelect(INV_VAT_EXPR, 'vat')
         .addSelect('COUNT(*)', 'count')
         .where('i.companyId = :companyId', { companyId })
         .andWhere('i.issueDate >= :since', { since })
+        .andWhere('i.status IN (:...statuses)', { statuses: REVENUE_STATUSES })
         .groupBy("DATE_FORMAT(i.issueDate, '%Y-%m')")
         .getRawMany<{ month: string; revenue: string; vat: string; count: string }>(),
       AppDataSource.getRepository(EtaPortalDocument)
         .createQueryBuilder('p')
         .select("DATE_FORMAT(p.dateTimeIssued, '%Y-%m')", 'month')
-        .addSelect('SUM(p.total)', 'revenue')
-        .addSelect('SUM(GREATEST(p.total - p.netAmount, 0))', 'vat')
+        .addSelect(PORTAL_REVENUE_EXPR, 'revenue')
+        .addSelect(PORTAL_VAT_EXPR, 'vat')
         .addSelect('COUNT(*)', 'count')
         .where('p.companyId = :companyId', { companyId })
         .andWhere("p.direction = 'Sent'")
@@ -172,10 +185,10 @@ export const dashboardService = {
         .leftJoin('i.customer', 'customer')
         .select('customer.id', 'customerId')
         .addSelect('customer.name', 'customerName')
-        .addSelect('SUM(i.total)', 'revenue')
+        .addSelect(INV_REVENUE_EXPR, 'revenue')
         .addSelect('COUNT(*)', 'invoices')
         .where('i.companyId = :companyId', { companyId })
-        .andWhere('i.status != :rejected', { rejected: InvoiceStatus.REJECTED })
+        .andWhere('i.status IN (:...statuses)', { statuses: REVENUE_STATUSES })
         .groupBy('customer.id')
         .addGroupBy('customer.name')
         .getRawMany<{ customerId: string; customerName: string; revenue: string; invoices: string }>(),
@@ -183,7 +196,7 @@ export const dashboardService = {
         .createQueryBuilder('p')
         .select("COALESCE(p.receiverId, p.receiverName, 'portal')", 'customerId')
         .addSelect("COALESCE(p.receiverName, 'عميل بوابة الضرائب')", 'customerName')
-        .addSelect('SUM(p.total)', 'revenue')
+        .addSelect(PORTAL_REVENUE_EXPR, 'revenue')
         .addSelect('COUNT(*)', 'invoices')
         .where('p.companyId = :companyId', { companyId })
         .andWhere("p.direction = 'Sent'")
