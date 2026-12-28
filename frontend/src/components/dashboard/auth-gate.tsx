@@ -8,17 +8,26 @@ import { Loader2 } from 'lucide-react';
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const accessToken = useAuthStore((s) => s.accessToken);
-  const [ready, setReady] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    if (!accessToken) {
-      router.replace('/login');
-    } else {
-      setReady(true);
+    if (useAuthStore.persist.hasHydrated()) {
+      setHydrated(true);
+      return;
     }
-  }, [accessToken, router]);
+    const unsub = useAuthStore.persist.onFinishHydration(() => {
+      setHydrated(true);
+    });
+    return () => unsub();
+  }, []);
 
-  if (!ready) {
+  useEffect(() => {
+    if (hydrated && !accessToken) {
+      router.replace('/login');
+    }
+  }, [hydrated, accessToken, router]);
+
+  if (!hydrated || !accessToken) {
     return (
       <div className="flex h-screen items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />

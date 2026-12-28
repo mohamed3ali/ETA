@@ -1,6 +1,11 @@
+import fs from 'fs';
+import path from 'path';
 import { Router } from 'express';
+import { z } from 'zod';
 
 import { asyncHandler } from '../../common/utils/asyncHandler';
+import { validate } from '../../common/middleware/validate';
+import { env } from '../../config/env';
 import { logger } from '../../config/logger';
 import { paymobAdapter } from '../payment-links/paymob.adapter';
 import { subscriptionService } from './subscription.service';
@@ -26,13 +31,54 @@ publicSubscriptionRouter.get(
   }),
 );
 
+publicSubscriptionRouter.post(
+  '/:token/submit-instapay',
+  validate(
+    z.object({
+      senderPhone: z.string().trim().min(6).max(60),
+      referenceNumber: z.string().trim().max(80).optional(),
+      receiptDataUrl: z
+        .string()
+        .min(20, 'يرجى إرفاق صورة إيصال التحويل')
+        .max(7_000_000),
+    }),
+  ),
+  asyncHandler(async (req, res) => {
+    const data = await subscriptionService.submitInstapay(req.params.token, req.body);
+    res.json({ success: true, data });
+  }),
+);
+
+publicSubscriptionRouter.get(
+  '/:token/receipt',
+  asyncHandler(async (req, res) => {
+    const dir = path.join(process.cwd(), 'storage', 'uploads');
+    const exts = ['jpg', 'png', 'webp'];
+    for (const ext of exts) {
+      const file = path.join(dir, `instapay-${req.params.token}.${ext}`);
+      if (fs.existsSync(file)) {
+        res.sendFile(file);
+        return;
+      }
+    }
+    res.status(404).json({ success: false, error: { message: 'Receipt not found' } });
+  }),
+);
+
 /**
- * Mock confirmation — lets the platform run end-to-end without real
- * Paymob credentials. Only usable when the session's provider is `MOCK`.
+ * Mock confirmation — lets the platform run end-to-end in dev/test without real
+ * Paymob credentials. Blocked in production so users cannot self-activate for free.
  */
 publicSubscriptionRouter.post(
   '/:token/confirm-mock',
   asyncHandler(async (req, res) => {
+    if (env.NODE_ENV === 'production') {
+      res.status(403).json({
+        success: false,
+        error: { message: 'يرجى إتمام التحويل عبر InstaPay وانتظار التفعيل' },
+      });
+      return;
+    }
     const co = await subscriptionService.getCheckoutByToken(req.params.token);
     if (!co) {
       res.status(404).json({ success: false, error: { message: 'Not found' } });

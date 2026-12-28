@@ -21,6 +21,7 @@ export interface AuthCompany {
   status: string;
   taxRegistrationNumber?: string;
   defaultCurrency?: string;
+  operatingMode?: 'eta' | 'standalone';
 }
 
 export interface AccessibleCompany {

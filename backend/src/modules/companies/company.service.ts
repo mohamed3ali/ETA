@@ -4,6 +4,7 @@ import { Company, CompanyStatus } from './company.entity';
 import { CompanyMembership } from './company-membership.entity';
 import { UserRole } from '../users/user.entity';
 import { Subscription, SubscriptionPlan, SubscriptionStatus } from '../subscriptions/subscription.entity';
+import { PLAN_LIMITS } from '../subscriptions/plans';
 import { HttpError } from '../../common/errors/HttpError';
 import {
   CreateCompanyInput,
@@ -43,6 +44,30 @@ export const companyService = {
    */
   async createForUser(userId: string, input: CreateCompanyInput) {
     return AppDataSource.transaction(async (manager) => {
+      const ownedMemberships = await manager.getRepository(CompanyMembership).find({
+        where: { userId, role: UserRole.OWNER },
+      });
+      if (ownedMemberships.length > 0) {
+        const companyIds = ownedMemberships.map((m) => m.companyId);
+        const activeSubs = await manager
+          .getRepository(Subscription)
+          .createQueryBuilder('s')
+          .where('s.companyId IN (:...companyIds)', { companyIds })
+          .andWhere('s.status = :status', { status: SubscriptionStatus.ACTIVE })
+          .getMany();
+
+        const highestLimit = activeSubs.reduce<number>((best, s) => {
+          const lim = PLAN_LIMITS[s.plan]?.maxCompanies ?? 1;
+          return Math.max(best, lim);
+        }, 1);
+
+        if (ownedMemberships.length >= highestLimit) {
+          throw HttpError.forbidden(
+            `لقد وصلت للحد الأقصى لعدد الشركات في باقتك الحالية (${highestLimit} شركة). يرجى الترقية إلى باقة Enterprise لإدارة حتى 100 شركة.`,
+          );
+        }
+      }
+
       const exists = await manager
         .getRepository(Company)
         .findOne({ where: { taxRegistrationNumber: input.taxRegistrationNumber } });
@@ -67,6 +92,7 @@ export const companyService = {
         etaEnvironment: hasEta
           ? (input.etaEnvironment ?? env.ETA_ENVIRONMENT)
           : env.ETA_ENVIRONMENT,
+        operatingMode: input.operatingMode ?? (hasEta ? 'eta' : 'standalone'),
       });
       await manager.getRepository(Company).save(company);
 
@@ -76,7 +102,7 @@ export const companyService = {
         status: SubscriptionStatus.ACTIVE,
         startsAt: dayjs().format('YYYY-MM-DD'),
         endsAt: dayjs().add(14, 'day').format('YYYY-MM-DD'),
-        invoiceQuota: 100,
+        invoiceQuota: 20,
         price: 0,
       });
       await manager.getRepository(Subscription).save(sub);

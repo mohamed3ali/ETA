@@ -10,3 +10,4 @@ d:\ETA\desktop-agent\dotnet\src\EtaSigner.Core\obj\Release\net8.0\EtaSigner.Core
 d:\ETA\desktop-agent\dotnet\src\EtaSigner.Core\obj\Release\net8.0\refint\EtaSigner.Core.dll
 d:\ETA\desktop-agent\dotnet\src\EtaSigner.Core\obj\Release\net8.0\EtaSigner.Core.pdb
 d:\ETA\desktop-agent\dotnet\src\EtaSigner.Core\obj\Release\net8.0\ref\EtaSigner.Core.dll
+D:\ETA\desktop-agent\dotnet\src\EtaSigner.Core\obj\Release\net8.0\EtaSigner.Core.sourcelink.json

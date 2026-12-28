@@ -29,6 +29,8 @@ interface Item {
   unitPrice: number;
   discount: number;
   taxRate: number;
+  taxType?: 'T1' | 'T2' | 'T3' | 'T4';
+  taxSubType?: string;
   etaItemCode?: string;
   unitType?: string;
 }
@@ -58,6 +60,8 @@ const blankItem: Item = {
   unitPrice: 0,
   discount: 0,
   taxRate: 14,
+  taxType: 'T1',
+  taxSubType: 'V009',
 };
 
 export default function NewInvoicePage() {
@@ -72,6 +76,8 @@ export default function NewInvoicePage() {
   const [branchId, setBranchId] = useState<string>('');
   const [issueDate, setIssueDate] = useState(dayjs().format('YYYY-MM-DD'));
   const [dueDate, setDueDate] = useState('');
+  const [currency, setCurrency] = useState('EGP');
+  const [exchangeRate, setExchangeRate] = useState<number>(1);
   const [notes, setNotes] = useState('');
   const [items, setItems] = useState<Item[]>([{ ...blankItem }]);
 
@@ -102,7 +108,7 @@ export default function NewInvoicePage() {
       const tax = (net * Number(it.taxRate || 0)) / 100;
       subtotal += gross;
       totalDiscount += Number(it.discount || 0);
-      totalTax += tax;
+      totalTax += it.taxType === 'T4' ? -tax : tax;
     });
     return {
       subtotal,
@@ -136,6 +142,8 @@ export default function NewInvoicePage() {
         branchId: branchId || undefined,
         issueDate,
         dueDate: isReceipt ? undefined : dueDate || undefined,
+        currency,
+        exchangeRate: currency === 'EGP' ? 1 : Number(exchangeRate || 1),
         notes: notes || undefined,
         items: items.map((it) => ({
           productId: it.productId,
@@ -144,6 +152,8 @@ export default function NewInvoicePage() {
           unitPrice: Number(it.unitPrice),
           discount: Number(it.discount || 0),
           taxRate: Number(it.taxRate || 0),
+          taxType: it.taxType ?? 'T1',
+          taxSubType: it.taxSubType,
           unitType: it.unitType ?? 'EA',
           etaItemCode: it.etaItemCode,
         })),
@@ -195,12 +205,47 @@ export default function NewInvoicePage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="md:col-span-4">
+                <div className="md:col-span-3">
                   <Label className="text-xs">{t('newInvoice.description')}</Label>
                   <Input
                     value={it.description}
                     onChange={(e) => setItem(idx, { description: e.target.value })}
                   />
+                </div>
+                <div className="md:col-span-2">
+                  <Label className="text-xs">نوع الضريبة</Label>
+                  <Select
+                    value={
+                      it.taxType === 'T4'
+                        ? 'T4'
+                        : it.taxType === 'T2'
+                          ? 'T2'
+                          : Number(it.taxRate) === 0
+                            ? 'V001'
+                            : 'T1'
+                    }
+                    onValueChange={(v) => {
+                      if (v === 'V001') {
+                        setItem(idx, { taxType: 'T1', taxSubType: 'V001', taxRate: 0 });
+                      } else if (v === 'T4') {
+                        setItem(idx, { taxType: 'T4', taxSubType: 'W001', taxRate: 1 });
+                      } else if (v === 'T2') {
+                        setItem(idx, { taxType: 'T2', taxSubType: 'Tbl01', taxRate: 5 });
+                      } else {
+                        setItem(idx, { taxType: 'T1', taxSubType: 'V009', taxRate: 14 });
+                      }
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="T1">ق.م 14% (T1)</SelectItem>
+                      <SelectItem value="V001">معفى 0% (V001)</SelectItem>
+                      <SelectItem value="T4">خصم وتحصيل (T4)</SelectItem>
+                      <SelectItem value="T2">ضريبة جدول (T2)</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="md:col-span-1">
                   <Label className="text-xs">{t('newInvoice.qty')}</Label>
@@ -265,6 +310,42 @@ export default function NewInvoicePage() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>العملة</Label>
+                <Select
+                  value={currency}
+                  onValueChange={(v) => {
+                    setCurrency(v);
+                    if (v === 'EGP') setExchangeRate(1);
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="EGP">جنيه مصري (EGP)</SelectItem>
+                    <SelectItem value="USD">دولار أمريكي (USD)</SelectItem>
+                    <SelectItem value="EUR">يورو (EUR)</SelectItem>
+                    <SelectItem value="SAR">ريال سعودي (SAR)</SelectItem>
+                    <SelectItem value="AED">درهم إماراتي (AED)</SelectItem>
+                    <SelectItem value="GBP">جنيه إسترليني (GBP)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {currency !== 'EGP' && (
+                <div>
+                  <Label>سعر الصرف (بالجنيه)</Label>
+                  <Input
+                    type="number"
+                    step="0.0001"
+                    min="0.0001"
+                    value={exchangeRate}
+                    onChange={(e) => setExchangeRate(Number(e.target.value))}
+                  />
+                </div>
+              )}
             </div>
             {(branches.data?.length ?? 0) > 0 && (
               <div>

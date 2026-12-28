@@ -11,10 +11,10 @@ import {
 import { validate } from '../../common/middleware/validate';
 import { asyncHandler } from '../../common/utils/asyncHandler';
 import { requireAuth } from '../auth/auth.middleware';
-import { requireActiveSubscription } from '../subscriptions/subscription.middleware';
+import { requireActiveSubscription, requireFeature } from '../subscriptions/subscription.middleware';
 
 export const recurringInvoiceRouter = Router();
-recurringInvoiceRouter.use(requireAuth);
+recurringInvoiceRouter.use(requireAuth, requireFeature('recurring'));
 
 const toggleActiveSchema = z.object({ isActive: z.coerce.boolean() });
 

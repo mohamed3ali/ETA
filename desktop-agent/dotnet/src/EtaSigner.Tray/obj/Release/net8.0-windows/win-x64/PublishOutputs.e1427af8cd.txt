@@ -1,0 +1,2 @@
+d:\ETA\frontend\public\downloads\EtaSigner.Core.pdb
+d:\ETA\frontend\public\downloads\EtaSigner.exe

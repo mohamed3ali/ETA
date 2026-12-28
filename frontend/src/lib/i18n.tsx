@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import {
   createContext,
@@ -19,7 +19,7 @@ type Dict = Record<string, string>;
 
 const en: Dict = {
   // Brand / generic
-  'brand.suffix': 'SaaS',
+  'brand.suffix': 'Fawtarak',
   'brand.tagline': 'AI-first e-invoicing for Egypt',
   'common.signIn': 'Sign in',
   'common.signOut': 'Sign out',
@@ -77,7 +77,7 @@ const en: Dict = {
   'landing.feature.save.title': 'Save Hours',
   'landing.feature.save.desc':
     'Less admin, more growth. The smart layer above your tax workflow.',
-  'landing.footer.copy': '© {year} ETA SaaS — Built for Egyptian businesses.',
+  'landing.footer.copy': '© {year} Fawtarak — Built for Egyptian businesses.',
   'landing.nav.features': 'Features',
   'landing.nav.pricing': 'Pricing',
   'landing.nav.faq': 'FAQ',
@@ -86,7 +86,7 @@ const en: Dict = {
   'landing.cta.start': 'Start now',
   'landing.cta.pricing': 'View plans',
   'landing.cta.final': 'Ready to simplify your tax workflow?',
-  'landing.cta.finalSub': 'Join businesses and accountants who save hours every month with ETA SaaS.',
+  'landing.cta.finalSub': 'Join businesses and accountants who save hours every month with Fawtarak.',
   'landing.stats.companies': 'Active companies',
   'landing.stats.users': 'Active users',
   'landing.stats.invoices': 'Invoices & receipts',
@@ -135,7 +135,7 @@ const en: Dict = {
     'Payment links helped us collect faster without chasing clients manually.',
   'landing.testimonial.3.name': 'Ahmed Samir',
   'landing.testimonial.3.role': 'Accounts director',
-  'landing.faq.1.q': 'What is ETA SaaS?',
+  'landing.faq.1.q': 'What is Fawtarak?',
   'landing.faq.1.a':
     'A smart platform for Egyptian e-invoicing — create invoices, sync with ETA, automate reminders, and export tax reports.',
   'landing.faq.2.q': 'Is my data secure?',
@@ -154,7 +154,7 @@ const en: Dict = {
   'checkout.payNow': 'Proceed to payment',
   'checkout.secure': 'Secure payment via Paymob',
   'checkout.skip': 'Continue with trial for now',
-  'checkout.footer': 'ETA SaaS · Egyptian e-invoicing',
+  'checkout.footer': 'Fawtarak · Egyptian e-invoicing',
   'checkout.failed': 'Checkout failed',
   'checkout.invalidPlan': 'Please choose a valid plan from the pricing page.',
   'checkout.completeTitle': 'Subscription payment',
@@ -203,6 +203,24 @@ const en: Dict = {
   'login.createOne': 'Create one',
   'login.welcomeBack': 'Welcome back!',
   'login.failed': 'Login failed',
+  'login.forgotPassword': 'Forgot password?',
+  'forgot.title': 'Reset your password',
+  'forgot.subtitle': 'Enter your account email and we will send you a password reset link.',
+  'forgot.cta': 'Send reset link',
+  'forgot.sentTitle': 'Check your email',
+  'forgot.sentDesc': 'If an account exists for that email, we sent a password reset link (valid for 30 minutes).',
+  'forgot.backToLogin': 'Back to sign in',
+  'reset.title': 'Choose a new password',
+  'reset.subtitle': 'Enter a strong password of at least 8 characters.',
+  'reset.newPassword': 'New password',
+  'reset.confirmPassword': 'Confirm password',
+  'reset.mismatch': 'Passwords do not match',
+  'reset.minLength': 'Password must be at least 8 characters',
+  'reset.cta': 'Update password',
+  'reset.success': 'Password updated successfully. You can now sign in.',
+  'reset.invalidLink': 'Invalid or missing reset link.',
+  'landing.footer.privacy': 'Privacy Policy',
+  'landing.footer.terms': 'Terms of Service',
 
   // Register
   'register.title': 'Create your account',
@@ -216,7 +234,7 @@ const en: Dict = {
   'register.passwordMin': 'At least 8 characters',
   'register.cta': 'Create account',
   'register.haveAccount': 'Already have an account?',
-  'register.welcome': 'Welcome to ETA SaaS!',
+  'register.welcome': 'Welcome to Fawtarak!',
   'register.failed': 'Registration failed',
 
   // Sidebar / nav
@@ -230,6 +248,9 @@ const en: Dict = {
   'nav.companies': 'Companies',
   'nav.team': 'Team',
   'nav.firm': 'Firm Overview',
+  'nav.bulkImport': 'Bulk Import',
+  'nav.pos': 'POS Devices',
+  'nav.suppliers': 'Suppliers',
   'nav.branches': 'Branches',
   'nav.alerts': 'Alerts',
   'nav.etaPortal': 'ETA Portal',
@@ -1059,7 +1080,7 @@ const en: Dict = {
   'landing.section.pricingTitle': 'Plans that scale with you',
   'landing.section.testimonialsTitle': 'Loved by accountants and finance teams',
   'landing.section.testimonialsSub':
-    'Hundreds of companies and accounting offices already use ETA SaaS every day.',
+    'Hundreds of companies and accounting offices already use Fawtarak every day.',
   'landing.section.faqSub': 'Everything you need to know before signing up.',
   'landing.faq.5.q': 'Can I cancel anytime?',
   'landing.faq.5.a':
@@ -1091,7 +1112,7 @@ const en: Dict = {
   'landing.how.eyebrow': 'Simple workflow',
   'landing.how.title': 'From invoice to payment in three steps',
   'landing.how.sub':
-    'No tax portal juggling. Set up once, then let ETA SaaS handle compliance, collection and reporting.',
+    'No tax portal juggling. Set up once, then let Fawtarak handle compliance, collection and reporting.',
   'landing.how.step1.title': 'Create & submit',
   'landing.how.step1.desc':
     'Issue ETA-compliant invoices in seconds. We validate, sign and submit automatically.',
@@ -1196,7 +1217,7 @@ const en: Dict = {
   'landing.audience.eyebrow': 'Who it\'s for',
   'landing.audience.title': 'Built for businesses and accounting firms',
   'landing.audience.sub':
-    'Whether you run one company or manage dozens of clients — ETA SaaS scales with you.',
+    'Whether you run one company or manage dozens of clients — Fawtarak scales with you.',
   'landing.audience.business.title': 'Business owners',
   'landing.audience.business.desc':
     'Issue invoices, collect payments and file VAT returns without hiring a full accounting team.',
@@ -1213,7 +1234,7 @@ const en: Dict = {
 
 const ar: Dict = {
   // Brand
-  'brand.suffix': 'ساس',
+  'brand.suffix': 'فوترك',
   'brand.tagline': 'فوترة إلكترونية ذكية لمصر',
   'common.signIn': 'تسجيل الدخول',
   'common.signOut': 'تسجيل الخروج',
@@ -1271,7 +1292,7 @@ const ar: Dict = {
   'landing.feature.save.title': 'وفّر ساعات عمل',
   'landing.feature.save.desc':
     'مهام أقل، نمو أكثر. الطبقة الذكية فوق سير عمل ضرائبك.',
-  'landing.footer.copy': '© {year} ETA SaaS — مصنوع للشركات المصرية.',
+  'landing.footer.copy': '© {year} فوترك (Fawtarak) — مصنوع للشركات المصرية.',
   'landing.nav.features': 'الميزات',
   'landing.nav.pricing': 'الخطط والأسعار',
   'landing.nav.faq': 'الأسئلة الشائعة',
@@ -1280,7 +1301,7 @@ const ar: Dict = {
   'landing.cta.start': 'ابدأ الآن',
   'landing.cta.pricing': 'عرض الخطط',
   'landing.cta.final': 'هل أنت مستعد للبدء؟',
-  'landing.cta.finalSub': 'انضم إلى الشركات والمحاسبين الذين يوفرون ساعات كل شهر مع ETA SaaS.',
+  'landing.cta.finalSub': 'انضم إلى الشركات والمحاسبين الذين يوفرون ساعات كل شهر مع فوترك (Fawtarak).',
   'landing.stats.companies': 'الشركات النشطة',
   'landing.stats.users': 'المستخدمون النشطون',
   'landing.stats.invoices': 'الفواتير والإيصالات',
@@ -1329,7 +1350,7 @@ const ar: Dict = {
     'روابط الدفع ساعدتنا نحصّل أسرع بدون مطاردة العملاء يدويًا.',
   'landing.testimonial.3.name': 'أحمد سمير',
   'landing.testimonial.3.role': 'مدير حسابات',
-  'landing.faq.1.q': 'ما هو ETA SaaS؟',
+  'landing.faq.1.q': 'ما هو فوترك (Fawtarak)؟',
   'landing.faq.1.a':
     'منصة ذكية للفوترة الإلكترونية المصرية — إنشاء فواتير ومزامنة مع مصلحة الضرائب وأتمتة التذكيرات وتصدير التقارير.',
   'landing.faq.2.q': 'هل بياناتي محمية؟',
@@ -1347,7 +1368,7 @@ const ar: Dict = {
   'checkout.payNow': 'متابعة الدفع',
   'checkout.secure': 'دفع آمن عبر Paymob',
   'checkout.skip': 'المتابعة بالتجربة المجانية',
-  'checkout.footer': 'ETA SaaS · فوترة إلكترونية مصرية',
+  'checkout.footer': 'فوترك (Fawtarak) · فوترة إلكترونية مصرية',
   'checkout.failed': 'فشل الدفع',
   'checkout.invalidPlan': 'يرجى اختيار خطة صالحة من صفحة الأسعار.',
   'checkout.completeTitle': 'دفع الاشتراك',
@@ -1396,6 +1417,24 @@ const ar: Dict = {
   'login.createOne': 'أنشئ حسابًا',
   'login.welcomeBack': 'أهلًا بعودتك!',
   'login.failed': 'فشل تسجيل الدخول',
+  'login.forgotPassword': 'نسيت كلمة المرور؟',
+  'forgot.title': 'إعادة تعيين كلمة المرور',
+  'forgot.subtitle': 'أدخل بريدك الإلكتروني وسنرسل لك رابطاً لإعادة تعيين كلمة المرور.',
+  'forgot.cta': 'إرسال رابط الاستعادة',
+  'forgot.sentTitle': 'راجع بريدك الإلكتروني',
+  'forgot.sentDesc': 'إذا كان هناك حساب مسجل بهذا البريد، فقد أرسلنا رابط إعادة تعيين كلمة المرور (صالح لمدة 30 دقيقة).',
+  'forgot.backToLogin': 'العودة لتسجيل الدخول',
+  'reset.title': 'اختر كلمة مرور جديدة',
+  'reset.subtitle': 'أدخل كلمة مرور قوية لا تقل عن 8 أحرف.',
+  'reset.newPassword': 'كلمة المرور الجديدة',
+  'reset.confirmPassword': 'تأكيد كلمة المرور',
+  'reset.mismatch': 'كلمتا المرور غير متطابقتين',
+  'reset.minLength': 'كلمة المرور يجب أن تكون 8 أحرف على الأقل',
+  'reset.cta': 'تحديث كلمة المرور',
+  'reset.success': 'تم تحديث كلمة المرور بنجاح. يمكنك تسجيل الدخول الآن.',
+  'reset.invalidLink': 'رابط إعادة التعيين غير صالح أو مفقود.',
+  'landing.footer.privacy': 'سياسة الخصوصية',
+  'landing.footer.terms': 'الشروط والأحكام',
 
   // Register
   'register.title': 'أنشئ حسابك',
@@ -1409,7 +1448,7 @@ const ar: Dict = {
   'register.passwordMin': '٨ أحرف على الأقل',
   'register.cta': 'إنشاء الحساب',
   'register.haveAccount': 'لديك حساب بالفعل؟',
-  'register.welcome': 'أهلًا بك في ETA SaaS!',
+  'register.welcome': 'أهلًا بك في Fawtarak!',
   'register.failed': 'فشل إنشاء الحساب',
 
   // Sidebar
@@ -1423,6 +1462,9 @@ const ar: Dict = {
   'nav.companies': 'الشركات',
   'nav.team': 'الفريق',
   'nav.firm': 'نظرة المكتب الشاملة',
+  'nav.bulkImport': 'الرفع المجمع (Excel)',
+  'nav.pos': 'نقاط البيع POS',
+  'nav.suppliers': 'الموردين',
   'nav.branches': 'الفروع',
   'nav.alerts': 'التنبيهات',
   'nav.etaPortal': 'بوابة ETA',
@@ -2249,7 +2291,7 @@ const ar: Dict = {
   'landing.section.pricingTitle': 'خطط تنمو مع نشاطك',
   'landing.section.testimonialsTitle': 'يستخدمها المحاسبون وفرق المالية بثقة',
   'landing.section.testimonialsSub':
-    'مئات الشركات ومكاتب المحاسبة يعتمدون على ETA SaaS يوميًا.',
+    'مئات الشركات ومكاتب المحاسبة يعتمدون على Fawtarak يوميًا.',
   'landing.section.faqSub': 'كل ما تحتاج معرفته قبل التسجيل.',
   'landing.faq.5.q': 'هل يمكنني إلغاء الاشتراك في أي وقت؟',
   'landing.faq.5.a':
@@ -2386,7 +2428,7 @@ const ar: Dict = {
   'landing.audience.eyebrow': 'لمن صُممت',
   'landing.audience.title': 'للشركات ومكاتب المحاسبة',
   'landing.audience.sub':
-    'سواء كنت تدير شركة واحدة أو عشرات العملاء — ETA SaaS ينمو معك.',
+    'سواء كنت تدير شركة واحدة أو عشرات العملاء — Fawtarak ينمو معك.',
   'landing.audience.business.title': 'أصحاب الأعمال',
   'landing.audience.business.desc':
     'أصدر فواتير وحصّل مدفوعات وقدّم إقرارات القيمة المضافة دون الحاجة لفريق محاسبة كامل.',
@@ -2475,7 +2517,7 @@ export function useLocale() {
   return useI18n().locale;
 }
 
-export const intlLocale = (locale: Locale) => (locale === 'ar' ? 'ar-EG' : 'en-EG');
+export const intlLocale = (locale: Locale) => (locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-EG');
 
 export function useFormatters() {
   const { locale } = useI18n();

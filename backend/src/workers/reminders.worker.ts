@@ -8,6 +8,7 @@ import {
 import { reminderService } from '../modules/notifications/reminder.service';
 import { alertService } from '../modules/alerts/alert.service';
 import { quotaService } from '../modules/subscriptions/quota.service';
+import { etaPortalService } from '../modules/eta/eta-portal.service';
 import { logger } from '../config/logger';
 
 export const startRemindersWorker = () => {
@@ -15,15 +16,19 @@ export const startRemindersWorker = () => {
     QUEUE_NAMES.REMINDERS_TICK,
     async (job) => {
       logger.info({ jobId: job.id, name: job.name }, 'Daily reminders/alerts tick');
-      const [reminders, alerts, subs] = await Promise.all([
+      const [reminders, alerts, subs, etaSync] = await Promise.all([
         reminderService.runAll(),
         alertService.evaluateAll(),
         quotaService.expireOverdueSubscriptions(),
+        etaPortalService.smartSyncAllCompanies(),
       ]);
       const queued = reminders.reduce((s, r) => s + r.queued, 0);
       const touched = alerts.reduce((s, r) => s + r.touched, 0);
-      logger.info({ queued, touched, expiredSubs: subs.expired }, 'Tick complete');
-      return { queued, touched, expiredSubs: subs.expired };
+      logger.info(
+        { queued, touched, expiredSubs: subs.expired, syncedCompanies: etaSync.syncedCompanies },
+        'Tick complete',
+      );
+      return { queued, touched, expiredSubs: subs.expired, syncedCompanies: etaSync.syncedCompanies };
     },
     { connection: redisOptions, concurrency: 1 },
   );

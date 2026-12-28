@@ -1,6 +1,9 @@
 import { AppDataSource } from '../../database/data-source';
 import { Company } from '../companies/company.entity';
-import { Invoice, InvoiceStatus } from '../invoices/invoice.entity';
+import { CustomerType } from '../customers/customer.entity';
+import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/invoice.entity';
+import { PosDevice } from '../pos/pos-device.entity';
+import { mapReceiptToEtaDocument } from './eta-receipt-mapper';
 import { InvoiceLog, InvoiceLogAction } from '../invoices/invoice-log.entity';
 import { EtaSyncLog, EtaSyncDirection, EtaSyncStatus } from './eta-sync-log.entity';
 import { etaTokenService } from './eta-token.service';
@@ -43,6 +46,27 @@ export interface EtaSignablePayload {
   issuer: { rin: string; name: string };
 }
 
+const B2C_NATIONAL_ID_THRESHOLD_EGP = 50_000;
+
+function assertEtaCustomerRequirements(invoice: Invoice & { customer?: any }) {
+  const customer = invoice.customer;
+  if (!customer) return;
+  if (customer.type !== CustomerType.PERSON) return;
+  const exchangeRate =
+    (invoice.currency || 'EGP').toUpperCase() === 'EGP'
+      ? 1
+      : Math.max(0.0001, Number(invoice.exchangeRate || 1));
+  const totalEgp = Number(invoice.total || 0) * exchangeRate;
+  if (totalEgp > B2C_NATIONAL_ID_THRESHOLD_EGP) {
+    const nid = String(customer.nationalId ?? '').trim();
+    if (!/^\d{14}$/.test(nid)) {
+      throw HttpError.badRequest(
+        'الفواتير للأفراد بقيمة تتجاوز 50,000 ج.م تشترط إدخال الرقم القومي (14 رقم) للعميل وفقاً لقواعد مصلحة الضرائب',
+      );
+    }
+  }
+}
+
 export const etaService = {
   /**
    * Returns the raw ETA document JSON for an invoice, ready to be canonicalized
@@ -77,6 +101,8 @@ export const etaService = {
     const company = await AppDataSource.getRepository(Company).findOneOrFail({
       where: { id: companyId },
     });
+
+    assertEtaCustomerRequirements(invoice);
 
     const document = mapInvoiceToEta(
       invoice as Invoice & { items: Invoice['items']; customer: any },
@@ -114,7 +140,7 @@ export const etaService = {
   ): Promise<SubmitOutcome> {
     const invoice = await AppDataSource.getRepository(Invoice).findOne({
       where: { id: invoiceId, companyId },
-      relations: ['items', 'customer'],
+      relations: ['items', 'customer', 'branch'],
     });
     if (!invoice) throw HttpError.notFound('Invoice not found');
 
@@ -122,26 +148,45 @@ export const etaService = {
       where: { id: companyId },
     });
 
-    const document = mapInvoiceToEta(
-      invoice as Invoice & { items: Invoice['items']; customer: any },
-      company,
-    );
-    if (signatures && signatures.length > 0) {
-      document.signatures = signatures;
+    const isReceipt = invoice.type === InvoiceType.RECEIPT;
+    let posDevice: PosDevice | null = null;
+    if (isReceipt) {
+      const posRepo = AppDataSource.getRepository(PosDevice);
+      if (invoice.branchId) {
+        posDevice = await posRepo.findOne({
+          where: { companyId, branchId: invoice.branchId, isActive: true },
+        });
+      }
+      if (!posDevice) {
+        posDevice = await posRepo.findOne({ where: { companyId, isActive: true } });
+      }
     }
+
+    const requestBody = isReceipt
+      ? { receipts: [mapReceiptToEtaDocument(invoice, company, posDevice)] }
+      : (() => {
+          assertEtaCustomerRequirements(invoice);
+          const document = mapInvoiceToEta(
+            invoice as Invoice & { items: Invoice['items']; customer: any },
+            company,
+          );
+          if (signatures && signatures.length > 0) {
+            document.signatures = signatures;
+          }
+          return { documents: [document] };
+        })();
 
     const syncLog = AppDataSource.getRepository(EtaSyncLog).create({
       companyId,
       invoiceId,
       direction: EtaSyncDirection.OUTBOUND,
       status: EtaSyncStatus.PENDING,
-      action: 'submit',
-      request: { documents: [document] },
+      action: isReceipt ? 'submit_receipt' : 'submit',
+      request: requestBody,
     });
     await AppDataSource.getRepository(EtaSyncLog).save(syncLog);
 
-    const useMock =
-      !company.etaClientId || !company.etaClientSecret || env.ETA_CLIENT_ID === '';
+    const useMock = !company.etaClientId || !company.etaClientSecret;
 
     try {
       let response: EtaSubmitResponse;
@@ -170,13 +215,14 @@ export const etaService = {
           environment: company.etaEnvironment,
         });
 
-        const res = await fetch(`${apiBaseUrl(company.etaEnvironment)}/api/v1/documentsubmissions`, {
+        const endpoint = isReceipt ? '/api/v1/receiptsubmissions' : '/api/v1/documentsubmissions';
+        const res = await fetch(`${apiBaseUrl(company.etaEnvironment)}${endpoint}`, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ documents: [document] }),
+          body: JSON.stringify(requestBody),
         });
 
         if (!res.ok) {

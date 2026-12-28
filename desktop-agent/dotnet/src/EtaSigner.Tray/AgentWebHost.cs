@@ -26,13 +26,18 @@ public static class AgentWebHost
         {
             cors.AddDefaultPolicy(p =>
             {
-                p.WithOrigins(options.CorsOrigins)
+                p.SetIsOriginAllowed(_ => true)
                     .AllowAnyHeader()
                     .AllowAnyMethod();
             });
         });
 
         var app = builder.Build();
+        app.Use(async (ctx, next) =>
+        {
+            ctx.Response.Headers["Access-Control-Allow-Private-Network"] = "true";
+            await next();
+        });
         app.UseCors();
 
         app.MapGet("/health", (ICadesSigner s) => Results.Json(s.GetHealth()));

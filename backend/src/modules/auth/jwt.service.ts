@@ -30,3 +30,34 @@ export const verifyAccessToken = (token: string): JwtAccessPayload =>
 
 export const verifyRefreshToken = (token: string): JwtRefreshPayload =>
   jwt.verify(token, env.JWT_REFRESH_SECRET) as JwtRefreshPayload;
+
+export interface PasswordResetPayload {
+  sub: string;
+  email: string;
+  type: 'password-reset';
+}
+
+export const signPasswordResetToken = (
+  userId: string,
+  email: string,
+  passwordHash: string,
+): string =>
+  jwt.sign(
+    { sub: userId, email, type: 'password-reset' } satisfies PasswordResetPayload,
+    `${env.JWT_SECRET}:${passwordHash}`,
+    { expiresIn: '30m' },
+  );
+
+export const decodePasswordResetToken = (token: string): PasswordResetPayload | null => {
+  const decoded = jwt.decode(token);
+  if (!decoded || typeof decoded !== 'object') return null;
+  const payload = decoded as Partial<PasswordResetPayload>;
+  if (!payload.sub || !payload.email || payload.type !== 'password-reset') return null;
+  return payload as PasswordResetPayload;
+};
+
+export const verifyPasswordResetToken = (
+  token: string,
+  passwordHash: string,
+): PasswordResetPayload =>
+  jwt.verify(token, `${env.JWT_SECRET}:${passwordHash}`) as PasswordResetPayload;

@@ -2,6 +2,10 @@ import { Brackets, DeepPartial } from 'typeorm';
 import dayjs from 'dayjs';
 import { AppDataSource } from '../../database/data-source';
 import { Company } from '../companies/company.entity';
+import { Customer, CustomerType } from '../customers/customer.entity';
+import { Supplier } from '../suppliers/supplier.entity';
+import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/invoice.entity';
+import { InvoiceItem } from '../invoices/invoice-item.entity';
 import { EtaPortalDocument, EtaPortalDirection } from './eta-portal-document.entity';
 import { etaTokenService } from './eta-token.service';
 import { EtaSyncLog, EtaSyncDirection, EtaSyncStatus } from './eta-sync-log.entity';
@@ -130,6 +134,11 @@ export const etaPortalService = {
   async sync(companyId: string, opts: SyncOptions): Promise<SyncResult> {
     const company = await companyRepo().findOneOrFail({ where: { id: companyId } });
     const useMock = !company.etaClientId || !company.etaClientSecret;
+    if (useMock && env.NODE_ENV === 'production') {
+      throw HttpError.badRequest(
+        'يرجى إدخال بيانات الربط مع مصلحة الضرائب (Client ID و Client Secret) في الإعدادات أولاً',
+      );
+    }
     const maxPages = opts.maxPages ?? 20;
     const pageSize = Math.min(100, Math.max(10, opts.pageSize ?? 50));
 
@@ -191,7 +200,13 @@ export const etaPortalService = {
           pagesFetched += 1;
 
           continuationToken = json.metadata?.continuationToken;
-          if (!continuationToken || batch.length === 0) break;
+          if (
+            !continuationToken ||
+            continuationToken.trim().toLowerCase() === 'endofresultset' ||
+            batch.length === 0
+          ) {
+            break;
+          }
         }
       }
 
@@ -283,6 +298,69 @@ export const etaPortalService = {
       totalAmount: Number(r.totalAmount),
     }));
   },
+
+  /**
+   * Smart incremental sync: finds the latest synced invoice date (with a 2-day
+   * overlap to catch status updates) or defaults to the last 30 days, and syncs
+   * both Sent and Received documents up to today.
+   */
+  async smartSync(companyId: string) {
+    const latest = await repo().findOne({
+      where: { companyId },
+      order: { dateTimeIssued: 'DESC' },
+    });
+
+    const today = dayjs().format('YYYY-MM-DD');
+    const fromDate = latest
+      ? dayjs(latest.dateTimeIssued).subtract(2, 'day').format('YYYY-MM-DD')
+      : dayjs().subtract(30, 'day').format('YYYY-MM-DD');
+
+    const [sent, received] = await Promise.all([
+      this.sync(companyId, {
+        direction: 'Sent',
+        issueDateFrom: fromDate,
+        issueDateTo: today,
+      }),
+      this.sync(companyId, {
+        direction: 'Received',
+        issueDateFrom: fromDate,
+        issueDateTo: today,
+      }),
+    ]);
+
+    return {
+      fromDate,
+      toDate: today,
+      sentFetched: sent.fetched,
+      receivedFetched: received.fetched,
+      totalUpserted: sent.upserted + received.upserted,
+      mock: sent.mock || received.mock,
+    };
+  },
+
+  /**
+   * Background smart sync for all companies that have ETA credentials configured.
+   */
+  async smartSyncAllCompanies() {
+    const companies = await companyRepo()
+      .createQueryBuilder('c')
+      .where('c.etaClientId IS NOT NULL')
+      .andWhere("c.etaClientId != ''")
+      .andWhere('c.etaClientSecret IS NOT NULL')
+      .andWhere("c.etaClientSecret != ''")
+      .getMany();
+
+    let syncedCompanies = 0;
+    for (const c of companies) {
+      try {
+        await this.smartSync(c.id);
+        syncedCompanies += 1;
+      } catch (err) {
+        logger.warn({ companyId: c.id, err }, 'Background smartSync failed for company');
+      }
+    }
+    return { totalCompanies: companies.length, syncedCompanies };
+  },
 };
 
 async function upsertBatch(
@@ -317,5 +395,247 @@ async function upsertBatch(
       ['companyId', 'uuid'],
     )
     .execute();
+
+  await syncToLocalLedgers(batch, companyId, direction).catch((err) =>
+    logger.warn({ companyId, err }, 'Failed to mirror ETA portal batch to local ledgers'),
+  );
+
   return result.identifiers.length || batch.length;
+}
+
+const mapEtaPortalStatus = (s: EtaDocumentSummary['status']): InvoiceStatus => {
+  if (s === 'Valid') return InvoiceStatus.ACCEPTED;
+  if (s === 'Rejected' || s === 'Invalid') return InvoiceStatus.REJECTED;
+  if (s === 'Cancelled') return InvoiceStatus.CANCELLED;
+  return InvoiceStatus.SUBMITTED;
+};
+
+const mapEtaPortalType = (t?: string): InvoiceType => {
+  const low = (t || '').toLowerCase();
+  if (low === 'r' || low === 'receipt') return InvoiceType.RECEIPT;
+  if (low === 'c' || low === 'credit') return InvoiceType.CREDIT_NOTE;
+  if (low === 'd' || low === 'debit') return InvoiceType.DEBIT_NOTE;
+  return InvoiceType.INVOICE;
+};
+
+export async function fetchFullEtaDocument(
+  company: Company,
+  uuid: string,
+): Promise<Record<string, unknown> | null> {
+  if (!company.etaClientId || !company.etaClientSecret) return null;
+  try {
+    const token = await etaTokenService.getToken(company.id, {
+      clientId: company.etaClientId,
+      clientSecret: company.etaClientSecret,
+      environment: company.etaEnvironment,
+    });
+    const base = apiBaseUrl(company.etaEnvironment);
+
+    let parsedDoc: Record<string, unknown> | null = null;
+
+    // 1. Try /details first (includes itemPrimaryName, unitTypeName, issuer/receiver addresses, activity code)
+    const detailsRes = await fetch(`${base}/api/v1.0/documents/${uuid}/details`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (detailsRes.ok) {
+      const detailsJson = (await detailsRes.json()) as Record<string, unknown>;
+      const rawDoc = detailsJson.document ?? detailsJson;
+      const docObj =
+        typeof rawDoc === 'string' ? JSON.parse(rawDoc) : (rawDoc as Record<string, unknown>);
+      if (docObj && (Array.isArray((docObj as any).invoiceLines) || (docObj as any).issuer)) {
+        parsedDoc = { ...detailsJson, ...docObj };
+      }
+    }
+
+    // 2. Fallback to /raw if /details did not return invoiceLines
+    if (!parsedDoc || !Array.isArray((parsedDoc as any).invoiceLines)) {
+      const rawRes = await fetch(`${base}/api/v1.0/documents/${uuid}/raw`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (rawRes.ok) {
+        const rawJson = (await rawRes.json()) as Record<string, unknown>;
+        const rawDoc = rawJson.document ?? rawJson;
+        const docObj =
+          typeof rawDoc === 'string' ? JSON.parse(rawDoc) : (rawDoc as Record<string, unknown>);
+        parsedDoc = { ...(parsedDoc ?? {}), ...rawJson, ...docObj };
+      }
+    }
+
+    if (parsedDoc) {
+      await AppDataSource.getRepository(EtaPortalDocument)
+        .createQueryBuilder()
+        .update(EtaPortalDocument)
+        .set({ rawPayload: { document: parsedDoc } as any })
+        .where('companyId = :companyId AND uuid = :uuid', {
+          companyId: company.id,
+          uuid,
+        })
+        .execute();
+    }
+
+    return parsedDoc;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchEtaRawLines(company: Company, uuid: string): Promise<any[]> {
+  const doc = await fetchFullEtaDocument(company, uuid);
+  return Array.isArray((doc as any)?.invoiceLines) ? (doc as any).invoiceLines : [];
+}
+
+async function syncToLocalLedgers(
+  batch: EtaDocumentSummary[],
+  companyId: string,
+  direction: EtaPortalDirection,
+) {
+  const customerRepo = AppDataSource.getRepository(Customer);
+  const supplierRepo = AppDataSource.getRepository(Supplier);
+  const invoiceRepo = AppDataSource.getRepository(Invoice);
+  const itemRepo = AppDataSource.getRepository(InvoiceItem);
+  const company = await companyRepo().findOne({ where: { id: companyId } });
+
+  for (const d of batch) {
+    if (direction === 'Received') {
+      const supName = (d.issuerName || '').trim();
+      if (!supName) continue;
+      let sup: Supplier | null = null;
+      if (d.issuerId) {
+        sup = await supplierRepo.findOne({
+          where: { companyId, taxRegistrationNumber: d.issuerId },
+        });
+      }
+      if (!sup) {
+        sup = await supplierRepo.findOne({ where: { companyId, name: supName } });
+      }
+      if (!sup) {
+        await supplierRepo.save(
+          supplierRepo.create({
+            companyId,
+            name: supName,
+            taxRegistrationNumber: d.issuerId || null,
+            country: 'EG',
+            category: 'ETA Portal',
+          }),
+        );
+      }
+      if (company) {
+        await fetchFullEtaDocument(company, d.uuid);
+      }
+      continue;
+    }
+
+    // Sent -> Customer + Invoice/Receipt
+    const custName = (d.receiverName || 'عميل بوابة الضرائب').trim();
+    let customer: Customer | null = null;
+    if (d.receiverId) {
+      customer = await customerRepo.findOne({
+        where: { companyId, taxRegistrationNumber: d.receiverId },
+      });
+    }
+    if (!customer) {
+      customer = await customerRepo.findOne({ where: { companyId, name: custName } });
+    }
+    if (!customer) {
+      const rType =
+        d.receiverType === 'B'
+          ? CustomerType.BUSINESS
+          : d.receiverType === 'F'
+            ? CustomerType.FOREIGNER
+            : CustomerType.PERSON;
+      customer = await customerRepo.save(
+        customerRepo.create({
+          companyId,
+          name: custName,
+          type: rType,
+          taxRegistrationNumber: d.receiverId || undefined,
+          country: 'EG',
+        }),
+      );
+    }
+
+    const existingInv = await invoiceRepo.findOne({
+      where: { companyId, etaUuid: d.uuid },
+    });
+    const status = mapEtaPortalStatus(d.status);
+    const totalTax = Math.max(0, Math.round((Number(d.total) - Number(d.netAmount)) * 100) / 100);
+
+    let savedInv: Invoice;
+    if (existingInv) {
+      existingInv.status = status;
+      existingInv.etaLongId = d.longId || existingInv.etaLongId;
+      existingInv.etaSubmissionId = d.submissionUUID || existingInv.etaSubmissionId;
+      savedInv = await invoiceRepo.save(existingInv);
+    } else {
+      const baseNum = (d.internalId || `ETA-${d.uuid.slice(0, 8)}`).slice(0, 50);
+      const numConflict = await invoiceRepo.findOne({
+        where: { companyId, invoiceNumber: baseNum },
+      });
+      const invoiceNumber = numConflict
+        ? `${baseNum}-${d.uuid.slice(0, 6)}`.slice(0, 60)
+        : baseNum;
+
+      savedInv = await invoiceRepo.save(
+        invoiceRepo.create({
+          companyId,
+          customerId: customer.id,
+          invoiceNumber,
+          type: mapEtaPortalType(d.typeName),
+          status,
+          issueDate: dayjs(d.dateTimeIssued).format('YYYY-MM-DD'),
+          currency: 'EGP',
+          subtotal: Number(d.netAmount ?? 0),
+          totalDiscount: Number(d.totalDiscount ?? 0),
+          totalTax,
+          total: Number(d.total ?? 0),
+          etaUuid: d.uuid,
+          etaLongId: d.longId,
+          etaSubmissionId: d.submissionUUID,
+          etaInternalId: d.internalId,
+          etaSubmittedAt: d.dateTimeReceived ? new Date(d.dateTimeReceived) : new Date(d.dateTimeIssued),
+        }),
+      );
+    }
+
+    const existingItemCount = await itemRepo.count({ where: { invoiceId: savedInv.id } });
+    if (existingItemCount === 0 && company) {
+      const rawLines = await fetchEtaRawLines(company, d.uuid);
+      if (rawLines.length > 0) {
+        const itemsToSave = rawLines.map((ln: any) => {
+          const vatItem = Array.isArray(ln.taxableItems)
+            ? ln.taxableItems.find((t: any) => t.taxType === 'T1') ?? ln.taxableItems[0]
+            : null;
+          return itemRepo.create({
+            invoiceId: savedInv.id,
+            description: String(ln.description || 'بند فاتورة').slice(0, 255),
+            etaItemCode: ln.itemCode ? String(ln.itemCode).slice(0, 100) : undefined,
+            etaCodeType: ln.itemType === 'EGS' ? 'EGS' : 'GS1',
+            unitType: String(ln.unitType || 'EA').slice(0, 20),
+            quantity: Number(ln.quantity ?? 1),
+            unitPrice: Number(ln.unitValue?.amountEGP ?? ln.unitValue?.amountSold ?? 0),
+            discount: Number(ln.discount?.amount ?? 0),
+            taxRate: Number(vatItem?.rate ?? 14),
+            taxAmount: Number(vatItem?.amount ?? 0),
+            lineTotal: Number(ln.total ?? 0),
+          });
+        });
+        await itemRepo.save(itemsToSave);
+      } else {
+        await itemRepo.save(
+          itemRepo.create({
+            invoiceId: savedInv.id,
+            description: `إجمالي بنود الفاتورة ${savedInv.invoiceNumber}`,
+            etaCodeType: 'GS1',
+            unitType: 'EA',
+            quantity: 1,
+            unitPrice: Number(savedInv.subtotal ?? 0),
+            discount: Number(savedInv.totalDiscount ?? 0),
+            taxRate: 14,
+            taxAmount: Number(savedInv.totalTax ?? 0),
+            lineTotal: Number(savedInv.total ?? 0),
+          }),
+        );
+      }
+    }
+  }
 }

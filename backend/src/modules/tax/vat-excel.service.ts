@@ -6,7 +6,7 @@ export const vatExcelService = {
     const { return: vatReturn, purchases } = await vatService.getReturn(companyId, year, month);
 
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'ETA SaaS';
+    wb.creator = 'Fawtarak';
     const sheet = wb.addWorksheet('إقرار ض.ق.م', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
 
     sheet.columns = [

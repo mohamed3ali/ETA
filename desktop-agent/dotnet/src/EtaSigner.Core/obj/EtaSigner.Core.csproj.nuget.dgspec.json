@@ -50,6 +50,12 @@
               "target": "Package",
               "version": "[2.4.0, )"
             },
+            "Microsoft.NET.ILLink.Tasks": {
+              "suppressParent": "All",
+              "target": "Package",
+              "version": "[8.0.28, )",
+              "autoReferenced": true
+            },
             "Pkcs11Interop": {
               "target": "Package",
               "version": "[5.1.2, )"

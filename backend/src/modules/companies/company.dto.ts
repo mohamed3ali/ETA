@@ -6,8 +6,12 @@ export const updateCompanySchema = z.object({
   email: z.string().email().optional(),
   phone: z.string().max(50).optional(),
   address: z.string().max(500).optional(),
+  taxpayerActivityCode: z.string().min(2).max(20).optional(),
+  governate: z.string().max(100).optional(),
+  regionCity: z.string().max(100).optional(),
   defaultCurrency: z.string().length(3).optional(),
   logoUrl: z.string().url().optional(),
+  operatingMode: z.enum(['eta', 'standalone']).optional(),
 });
 
 export const updateEtaCredentialsSchema = z.object({
@@ -24,10 +28,14 @@ export const createCompanySchema = z
     email: z.string().email().optional(),
     phone: z.string().max(50).optional(),
     address: z.string().max(500).optional(),
+    taxpayerActivityCode: z.string().min(2).max(20).optional(),
+    governate: z.string().max(100).optional(),
+    regionCity: z.string().max(100).optional(),
     defaultCurrency: z.string().length(3).default('EGP').optional(),
     etaClientId: z.string().max(255).optional(),
     etaClientSecret: z.string().max(500).optional(),
     etaEnvironment: z.enum(['preprod', 'production']).optional(),
+    operatingMode: z.enum(['eta', 'standalone']).default('eta').optional(),
   })
   .refine(
     (data) => {

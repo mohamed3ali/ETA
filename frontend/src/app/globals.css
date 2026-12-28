@@ -86,11 +86,15 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-feature-settings: 'rlig' 1, 'calt' 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   /* Arabic / RTL fine-tunes */
   [dir='rtl'] body {
-    font-family: var(--font-arabic), 'Cairo', var(--font-sans), system-ui, sans-serif;
+    font-family: var(--font-arabic), 'Cairo', 'Segoe UI', var(--font-sans), system-ui, sans-serif;
+    letter-spacing: 0;
   }
 
   [dir='rtl'] {

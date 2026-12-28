@@ -55,6 +55,9 @@ export class Invoice extends BaseEntity {
   @Column({ type: 'varchar', length: 10, default: 'EGP' })
   currency!: string;
 
+  @Column({ type: 'decimal', precision: 12, scale: 4, default: 1 })
+  exchangeRate!: number;
+
   @Column({ type: 'decimal', precision: 18, scale: 4, default: 0 })
   subtotal!: number;
 

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("EtaSigner.Core")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+3a45095687575bf5963d9ce20bc1691922ef3a8a")]
 [assembly: System.Reflection.AssemblyProductAttribute("EtaSigner.Core")]
 [assembly: System.Reflection.AssemblyTitleAttribute("EtaSigner.Core")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

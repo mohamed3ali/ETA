@@ -150,6 +150,49 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {!metrics.isLoading && m?.counts.total === 0 && (
+        <Card className="border-primary/25 bg-gradient-to-br from-primary/5 via-background to-background">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">ابدأ في 3 خطوات سريعة</CardTitle>
+            <CardDescription>
+              اتبع الخطوات التالية لإعداد حسابك وإصدار أول فاتورة أو إيصال إلكتروني:
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-3">
+            <Link
+              href="/settings"
+              className="group rounded-xl border bg-background p-4 transition-all hover:border-primary/40 hover:shadow-sm"
+            >
+              <div className="text-xs font-semibold text-primary">الخطوة 1</div>
+              <div className="mt-1 font-semibold group-hover:text-primary">ربط الشركة مع الضرائب</div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                أضف Client ID وClient Secret في الإعدادات (أو جرّب الآن في وضع Mock).
+              </p>
+            </Link>
+            <Link
+              href="/bulk-import"
+              className="group rounded-xl border bg-background p-4 transition-all hover:border-primary/40 hover:shadow-sm"
+            >
+              <div className="text-xs font-semibold text-primary">الخطوة 2</div>
+              <div className="mt-1 font-semibold group-hover:text-primary">أضف عملاء أو ارفع Excel</div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                ارفع طلبات متجرك من Excel/CSV أو أضف عملاءك ومنتجاتك.
+              </p>
+            </Link>
+            <Link
+              href="/invoices/new"
+              className="group rounded-xl border bg-background p-4 transition-all hover:border-primary/40 hover:shadow-sm"
+            >
+              <div className="text-xs font-semibold text-primary">الخطوة 3</div>
+              <div className="mt-1 font-semibold group-hover:text-primary">أصدر أول فاتورة أو إيصال</div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                أنشئ المستند وأرسله لمنظومة الضرائب مع PDF وQR Code تلقائي.
+              </p>
+            </Link>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           title={t('dashboard.kpi.monthRevenue')}

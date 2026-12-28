@@ -10,13 +10,15 @@ export enum TaxFilingStatus {
 
 /** Egyptian withholding rates by payment type (Form 41). */
 export const WITHHOLDING_RATES: Record<string, { rate: number; labelAr: string }> = {
-  contractors: { rate: 0.05, labelAr: 'مقاولات' },
-  professional_services: { rate: 0.1, labelAr: 'خدمات مهنية' },
+  supplies: { rate: 0.01, labelAr: 'توريدات ومشتريات (1%)' },
+  services: { rate: 0.03, labelAr: 'خدمات (3%)' },
+  contractors: { rate: 0.01, labelAr: 'مقاولات (1%)' },
+  professional_services: { rate: 0.05, labelAr: 'أتعاب مهنية واستشارات (5%)' },
+  commissions: { rate: 0.05, labelAr: 'عمولات وسمسرة (5%)' },
+  rent: { rate: 0.1, labelAr: 'إيجار' },
   dividends: { rate: 0.1, labelAr: 'أرباح موزعة' },
   interest: { rate: 0.2, labelAr: 'فوائد' },
   royalties: { rate: 0.2, labelAr: 'إتاوات' },
-  rent: { rate: 0.1, labelAr: 'إيجار' },
-  commissions: { rate: 0.05, labelAr: 'عمولات' },
   prizes: { rate: 0.2, labelAr: 'جوائز' },
 };
 
@@ -43,17 +45,16 @@ export function quarterEndDate(year: number, quarter: Quarter): dayjs.Dayjs {
   return dayjs(`${year}-${String(endMonth).padStart(2, '0')}-01`).endOf('month');
 }
 
-/** VAT return deadline: 15th of the month following the tax period. */
+/** VAT return deadline: end of the month following the tax period (Egyptian Unified Tax Procedures Law). */
 export function vatDeadline(year: number, month: number): dayjs.Dayjs {
   return dayjs(`${year}-${String(month).padStart(2, '0')}-01`)
     .add(1, 'month')
-    .date(15)
+    .endOf('month')
     .startOf('day');
 }
 
 export function form41Deadline(year: number, quarter: Quarter): dayjs.Dayjs {
-  // Quarter-end + 1 month (typical ETA filing window); calendar uses quarter end for "due soon".
-  return quarterEndDate(year, quarter).add(1, 'month').date(15).startOf('day');
+  return quarterEndDate(year, quarter).add(1, 'month').endOf('month').startOf('day');
 }
 
 export type CalendarItemStatus = 'filed' | 'due_soon' | 'overdue' | 'upcoming';

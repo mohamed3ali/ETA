@@ -7,7 +7,7 @@ export const form41ExcelService = {
     const { form41, entries, summary } = await form41Service.getForm(companyId, year, quarter);
 
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'ETA SaaS';
+    wb.creator = 'Fawtarak';
     const sheet = wb.addWorksheet('نموذج 41', {
       views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }],
     });

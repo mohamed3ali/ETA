@@ -18,6 +18,7 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/auth-store';
 import { useFormatters, useT } from '@/lib/i18n';
+import { PracticeManagementSection } from '@/components/firm/practice-management';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -336,6 +337,10 @@ export default function FirmOverviewPage() {
           </CardContent>
         </Card>
       </div>
+
+      {(overview.data?.companies ?? []).length > 0 && (
+        <PracticeManagementSection companies={overview.data?.companies ?? []} />
+      )}
     </div>
   );
 }

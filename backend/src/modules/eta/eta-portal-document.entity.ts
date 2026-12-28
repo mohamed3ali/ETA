@@ -98,6 +98,9 @@ export class EtaPortalDocument extends BaseEntity {
   })
   status!: EtaPortalDocumentStatus;
 
+  @Column({ type: 'boolean', default: false })
+  excludedFromVat!: boolean;
+
   @Column({ type: 'varchar', length: 500, nullable: true })
   documentStatusReason?: string;
 

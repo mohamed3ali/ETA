@@ -34,6 +34,9 @@ const companySchema = z.object({
   email: z.string().email().optional().or(z.literal('')),
   phone: z.string().optional().or(z.literal('')),
   address: z.string().optional().or(z.literal('')),
+  taxpayerActivityCode: z.string().optional().or(z.literal('')),
+  governate: z.string().optional().or(z.literal('')),
+  regionCity: z.string().optional().or(z.literal('')),
   defaultCurrency: z.string().min(2).max(3).default('EGP'),
 });
 type CompanyForm = z.infer<typeof companySchema>;
@@ -126,6 +129,9 @@ export default function SettingsPage() {
         email: company.data.email ?? '',
         phone: company.data.phone ?? '',
         address: company.data.address ?? '',
+        taxpayerActivityCode: company.data.taxpayerActivityCode ?? '4711',
+        governate: company.data.governate ?? '',
+        regionCity: company.data.regionCity ?? '',
         defaultCurrency: company.data.defaultCurrency ?? 'EGP',
       });
       etaForm.setValue('etaEnvironment', company.data.etaEnvironment ?? 'preprod');
@@ -172,6 +178,19 @@ export default function SettingsPage() {
       toast.error(err?.response?.data?.error?.message ?? t('common.tryAgain')),
   });
 
+  const setOperatingMode = useMutation({
+    mutationFn: async (operatingMode: 'eta' | 'standalone') =>
+      (await api.patch('/companies/me', { operatingMode })).data,
+    onSuccess: () => {
+      toast.success('تم تحديث وضع تشغيل المنصة بنجاح');
+      qc.invalidateQueries({ queryKey: ['company-me'] });
+    },
+    onError: (err: any) =>
+      toast.error(err?.response?.data?.error?.message ?? t('common.tryAgain')),
+  });
+
+  const currentMode: 'eta' | 'standalone' = company.data?.operatingMode ?? 'eta';
+
   const patchNotif = (patch: Partial<NotificationSettings>) =>
     setNotif((prev) => (prev ? { ...prev, ...patch } : prev));
 
@@ -181,6 +200,47 @@ export default function SettingsPage() {
         <h1 className="text-2xl font-bold">{t('settings.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('settings.subtitle')}</p>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>وضع تشغيل الشركة (Operating Mode)</CardTitle>
+          <CardDescription>
+            اختر بين الربط الكامل مع مصلحة الضرائب المصرية أو الفوترة الداخلية بدون ضرائب
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            disabled={setOperatingMode.isPending}
+            onClick={() => setOperatingMode.mutate('eta')}
+            className={`rounded-xl border p-4 text-start transition-all ${
+              currentMode === 'eta'
+                ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                : 'hover:bg-muted/50'
+            }`}
+          >
+            <div className="font-semibold">مربوط بمصلحة الضرائب (ETA)</div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              تفعيل الفاتورة والإيصال الإلكتروني، بوابة الضرائب، إقرار القيمة المضافة، ونموذج 41.
+            </p>
+          </button>
+          <button
+            type="button"
+            disabled={setOperatingMode.isPending}
+            onClick={() => setOperatingMode.mutate('standalone')}
+            className={`rounded-xl border p-4 text-start transition-all ${
+              currentMode === 'standalone'
+                ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                : 'hover:bg-muted/50'
+            }`}
+          >
+            <div className="font-semibold">فوترة داخلية بدون ضرائب (Standalone)</div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              إصدار فواتير PDF وروابط دفع أونلاين وتذكيرات واتساب فقط بدون تعقيد أو شاشات ETA.
+            </p>
+          </button>
+        </CardContent>
+      </Card>
 
       <SubscriptionCard
         data={subscription.data}
@@ -213,6 +273,20 @@ export default function SettingsPage() {
             <div>
               <Label>{t('settings.address')}</Label>
               <Input {...form.register('address')} />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <Label>كود النشاط الضريبي (ETA)</Label>
+                <Input placeholder="4711" {...form.register('taxpayerActivityCode')} />
+              </div>
+              <div>
+                <Label>المحافظة</Label>
+                <Input placeholder="Cairo" {...form.register('governate')} />
+              </div>
+              <div>
+                <Label>المدينة / المنطقة</Label>
+                <Input placeholder="Nasr City" {...form.register('regionCity')} />
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

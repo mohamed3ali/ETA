@@ -11,6 +11,8 @@ export const invoiceItemSchema = z.object({
   unitPrice: z.coerce.number().min(0),
   discount: z.coerce.number().min(0).default(0),
   taxRate: z.coerce.number().min(0).max(100).default(14),
+  taxType: z.enum(['T1', 'T2', 'T3', 'T4']).optional(),
+  taxSubType: z.string().max(10).optional().nullable(),
 });
 
 export const createInvoiceSchema = z.object({
@@ -20,6 +22,7 @@ export const createInvoiceSchema = z.object({
   issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
   currency: z.string().length(3).default('EGP'),
+  exchangeRate: z.coerce.number().positive().default(1).optional(),
   notes: z.string().max(2000).optional(),
   items: z.array(invoiceItemSchema).min(1).max(200),
 });

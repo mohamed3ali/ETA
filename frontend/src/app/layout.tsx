@@ -11,9 +11,12 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  title: 'ETA SaaS — فوترة إلكترونية ذكية',
+  title: 'فوترك | Fawtarak — فوترة إلكترونية ذكية',
   description:
-    'فوترة إلكترونية حديثة لمصلحة الضرائب المصرية مع أتمتة وتحليلات للشركات والمحاسبين.',
+    'منصة فوترك (Fawtarak) للفوترة الإلكترونية والإيصالات والتقارير الضريبية في مصر.',
+  icons: {
+    icon: '/fatorix-logo.svg',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

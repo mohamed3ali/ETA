@@ -6,12 +6,16 @@ import { AppDataSource } from '../../database/data-source';
 import { HttpError } from '../../common/errors/HttpError';
 import { env } from '../../config/env';
 import { logger } from '../../config/logger';
+import { sendMail } from '../../common/utils/mailer';
 
 import { Company } from '../companies/company.entity';
 import { CompanyMembership } from '../companies/company-membership.entity';
 import { CompanyInvite, CompanyInviteStatus } from './company-invite.entity';
 import { User } from '../users/user.entity';
 import { UserRole } from '../users/user-role';
+import { subscriptionService } from '../subscriptions/subscription.service';
+import { SubscriptionPlan } from '../subscriptions/subscription.entity';
+import { PLAN_LIMITS } from '../subscriptions/plans';
 
 import {
   AcceptInviteInput,
@@ -168,6 +172,25 @@ export const teamService = {
       where: { companyId, email, status: CompanyInviteStatus.PENDING },
     });
 
+    if (!invite) {
+      const sub = await subscriptionService.getActive(companyId);
+      const plan = sub?.plan ?? SubscriptionPlan.TRIAL;
+      const maxUsers = PLAN_LIMITS[plan].maxUsers;
+      if (maxUsers !== null) {
+        const [memberCount, pendingCount] = await Promise.all([
+          membershipRepo().count({ where: { companyId } }),
+          inviteRepo().count({
+            where: { companyId, status: CompanyInviteStatus.PENDING },
+          }),
+        ]);
+        if (memberCount + pendingCount >= maxUsers) {
+          throw HttpError.forbidden(
+            `لقد وصلت للحد الأقصى لعدد المستخدمين في باقتك الحالية (${maxUsers} مستخدمين). يرجى ترقية الباقة لإضافة المزيد.`,
+          );
+        }
+      }
+    }
+
     const token = newToken();
     const expiresAt = dayjs().add(input.expiresInDays, 'day').toDate();
 
@@ -189,14 +212,30 @@ export const teamService = {
     }
     await inviteRepo().save(invite);
 
-    // Email/WhatsApp delivery hook — for now we log + surface the URL in the
-    // API response so the inviter can copy it manually. Wire up email sending
-    // here when SMTP/MailerSend is configured.
+    const inviteUrl = buildInviteUrl(token);
+    const emailSent = await sendMail({
+      to: email,
+      subject: `دعوة للانضمام إلى ${company.name} على منصة فوترك (Fawtarak)`,
+      text: `مرحباً، تم دعوتك للانضمام إلى ${company.name} على منصة فوترك بصلاحية ${input.role}. اضغط على الرابط لقبول الدعوة: ${inviteUrl}`,
+      html: `
+        <div dir="rtl" style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 12px;">
+          <h2 style="color: #2563eb; margin-top: 0;">دعوة للانضمام إلى ${company.name}</h2>
+          <p style="font-size: 15px; color: #374151;">مرحباً،</p>
+          <p style="font-size: 15px; color: #374151;">تمت دعوتك للانضمام إلى فريق عمل <strong>${company.name}</strong> على منصة <strong>فوترك (Fawtarak)</strong>.</p>
+          <p style="margin: 24px 0;">
+            <a href="${inviteUrl}" style="background: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">قبول الدعوة والبدء</a>
+          </p>
+          <p style="font-size: 12px; color: #6b7280;">أو انسخ الرابط التالي في المتصفح:<br/>${inviteUrl}</p>
+        </div>
+      `,
+    });
+
     logger.info(
       {
         companyId,
         email,
-        inviteUrl: buildInviteUrl(token),
+        inviteUrl,
+        emailSent,
       },
       'Company invite issued',
     );

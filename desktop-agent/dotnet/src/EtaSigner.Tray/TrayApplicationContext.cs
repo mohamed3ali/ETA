@@ -25,7 +25,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         options.PinProvider ??= () => PinPromptForm.Prompt(hint: "فاتورة ETA");
 
         StartHost(signer, options);
-        RefreshTrayStatus();
+        RefreshTrayStatus(showBalloon: true);
     }
 
     private ContextMenuStrip BuildMenu(AgentOptions options)

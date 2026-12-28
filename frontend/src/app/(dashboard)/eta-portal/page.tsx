@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Download,
+  FileSpreadsheet,
   Inbox,
   Send,
   RefreshCw,
@@ -101,6 +102,43 @@ export default function EtaPortalPage() {
   const [from, setFrom] = useState(dayjs().startOf('month').format('YYYY-MM-DD'));
   const [to, setTo] = useState(dayjs().format('YYYY-MM-DD'));
   const [syncOpen, setSyncOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportReportType, setExportReportType] = useState<'all' | 'sales' | 'purchases'>('all');
+  const [negativeCreditNotes, setNegativeCreditNotes] = useState(true);
+  const [ignoreInvalid, setIgnoreInvalid] = useState(false);
+  const [sortDir, setSortDir] = useState<'DESC' | 'ASC'>('DESC');
+  const [includeItemsSheet, setIncludeItemsSheet] = useState(true);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true);
+      const res = await api.get('/eta-portal/export', {
+        params: {
+          reportType: exportReportType,
+          from,
+          to,
+          negativeCreditNotes,
+          ignoreInvalid,
+          sortDir,
+          includeItemsSheet,
+        },
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `fawtarak-eta-${exportReportType}-${from}-to-${to}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setExportOpen(false);
+      toast.success('تم تصدير ملف الإكسل بنجاح');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error?.message ?? 'تعذر تصدير الملف');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const list = useQuery({
     queryKey: ['eta-portal-list', direction, status, search, from, to],
@@ -153,6 +191,20 @@ export default function EtaPortalPage() {
       toast.error(err?.response?.data?.error?.message ?? t('common.tryAgain')),
   });
 
+  const smartSync = useMutation({
+    mutationFn: async () => (await api.post('/eta-portal/smart-sync')).data.data,
+    onSuccess: (data) => {
+      toast.success(
+        `تمت المزامنة الذكية (${data.sentFetched} صادر + ${data.receivedFetched} وارد من ${data.fromDate})`,
+      );
+      qc.invalidateQueries({ queryKey: ['eta-portal-list'] });
+      qc.invalidateQueries({ queryKey: ['eta-portal-summary'] });
+      qc.invalidateQueries({ queryKey: ['dashboard-metrics'] });
+    },
+    onError: (err: any) =>
+      toast.error(err?.response?.data?.error?.message ?? t('common.tryAgain')),
+  });
+
   const totals = useMemo(() => {
     const data = summary.data ?? [];
     const reduce = (dir: Direction) =>
@@ -179,9 +231,26 @@ export default function EtaPortalPage() {
           </div>
           <p className="text-sm text-muted-foreground">{t('etaPortal.subtitle')}</p>
         </div>
-        <Button onClick={() => setSyncOpen(true)}>
-          <RefreshCw className="me-2 h-4 w-4" /> {t('etaPortal.sync')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setExportOpen(true)}
+          >
+            <FileSpreadsheet className="me-2 h-4 w-4 text-emerald-600" />
+            تصدير Excel متقدم
+          </Button>
+          <Button
+            variant="outline"
+            disabled={smartSync.isPending}
+            onClick={() => smartSync.mutate()}
+          >
+            <RefreshCw className={`me-2 h-4 w-4 ${smartSync.isPending ? 'animate-spin' : ''}`} />
+            {smartSync.isPending ? 'جاري المزامنة الذكية...' : 'مزامنة ذكية (صادر + وارد)'}
+          </Button>
+          <Button onClick={() => setSyncOpen(true)}>
+            <RefreshCw className="me-2 h-4 w-4" /> {t('etaPortal.sync')}
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -349,6 +418,93 @@ export default function EtaPortalPage() {
             onSubmit={(p) => sync.mutate(p)}
             onCancel={() => setSyncOpen(false)}
           />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={exportOpen} onOpenChange={setExportOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>خيارات تصدير Excel الاحترافي</DialogTitle>
+            <DialogDescription>
+              تصدير الفواتير الصادرة والواردة مع الألوان التلقائية وتفاصيل الأصناف.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>نوع التقرير</Label>
+                <Select
+                  value={exportReportType}
+                  onValueChange={(v) =>
+                    setExportReportType(v as 'all' | 'sales' | 'purchases')
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">تقرير شامل (صادر + وارد)</SelectItem>
+                    <SelectItem value="sales">مبيعات (صادر فقط)</SelectItem>
+                    <SelectItem value="purchases">مشتريات (وارد فقط)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>الترتيب حسب تاريخ الإصدار</Label>
+                <Select
+                  value={sortDir}
+                  onValueChange={(v) => setSortDir(v as 'DESC' | 'ASC')}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="DESC">الأحدث أولًا (تنازلي)</SelectItem>
+                    <SelectItem value="ASC">الأقدم أولًا (تصاعدي)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 rounded-lg border p-3 text-sm">
+              <label className="flex cursor-pointer items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={includeItemsSheet}
+                  onChange={(e) => setIncludeItemsSheet(e.target.checked)}
+                  className="h-4 w-4 accent-primary"
+                />
+                <span>تضمين شيت «بيانات الفواتير» للأصناف + رابط عرض</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={negativeCreditNotes}
+                  onChange={(e) => setNegativeCreditNotes(e.target.checked)}
+                  className="h-4 w-4 accent-primary"
+                />
+                <span>تحويل مبالغ إشعار الدائن إلى رقم سالب</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={ignoreInvalid}
+                  onChange={(e) => setIgnoreInvalid(e.target.checked)}
+                  className="h-4 w-4 accent-primary"
+                />
+                <span>تجاهل الفواتير المرفوضة والملغاة</span>
+              </label>
+            </div>
+          </div>
+          <DialogFooter className="mt-4">
+            <Button variant="outline" onClick={() => setExportOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button disabled={exporting} onClick={handleExportExcel}>
+              <FileSpreadsheet className="me-2 h-4 w-4" />
+              {exporting ? 'جاري التجهيز...' : 'تنزيل Excel'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

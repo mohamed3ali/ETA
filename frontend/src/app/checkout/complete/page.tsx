@@ -7,8 +7,10 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
   CheckCircle2,
+  Copy,
   CreditCard,
   Loader2,
+  MessageCircle,
   ShieldCheck,
   Sparkles,
   XCircle,
@@ -18,6 +20,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
 import { useFormatters, useT } from '@/lib/i18n';
@@ -32,6 +36,7 @@ interface CheckoutPublic {
   currency: string;
   status: 'pending' | 'paid' | 'cancelled' | 'expired';
   provider: 'paymob' | 'mock';
+  providerRef?: string | null;
   checkoutUrl?: string;
   paidAt?: string;
   expiresAt?: string;
@@ -66,6 +71,32 @@ function CompleteInner() {
   const params = useSearchParams();
   const token = params.get('token') ?? '';
   const [polling, setPolling] = useState(false);
+  const [senderPhone, setSenderPhone] = useState('');
+  const [referenceNumber, setReferenceNumber] = useState('');
+  const [receiptDataUrl, setReceiptDataUrl] = useState<string>('');
+  const [receiptName, setReceiptName] = useState<string>('');
+
+  const INSTAPAY_NUMBER = '01555075083';
+
+  const onSelectReceipt = (file?: File | null) => {
+    if (!file) {
+      setReceiptDataUrl('');
+      setReceiptName('');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error('حجم الصورة كبير جدًا (الحد الأقصى 4 ميجا)');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setReceiptDataUrl(reader.result);
+        setReceiptName(file.name);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const query = useQuery({
     queryKey: ['checkout-public', token],
@@ -77,16 +108,22 @@ function CompleteInner() {
     refetchInterval: polling ? 2_500 : false,
   });
 
-  const confirmMock = useMutation({
+  const submitInstapay = useMutation({
     mutationFn: async () =>
-      (await api.post(`/public/subscription/${token}/confirm-mock`)).data,
+      (
+        await api.post(`/public/subscription/${token}/submit-instapay`, {
+          senderPhone,
+          referenceNumber: referenceNumber || undefined,
+          receiptDataUrl: receiptDataUrl || undefined,
+        })
+      ).data,
     onSuccess: () => {
-      toast.success(t('checkout.success'));
+      toast.success('تم تسجيل طلب التحويل بنجاح — جاري المراجعة والتفعيل');
       setPolling(true);
       query.refetch();
     },
     onError: (err: any) =>
-      toast.error(err?.response?.data?.error?.message ?? t('checkout.failed')),
+      toast.error(err?.response?.data?.error?.message ?? 'يرجى التأكد من رقم الموبايل'),
   });
 
   useEffect(() => {
@@ -193,20 +230,113 @@ function CompleteInner() {
             )}
 
             {data.status === 'pending' && (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {data.provider === 'mock' ? (
-                  <Button
-                    className="w-full"
-                    onClick={() => confirmMock.mutate()}
-                    disabled={confirmMock.isPending}
-                  >
-                    {confirmMock.isPending ? (
-                      <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                  <div className="space-y-4 rounded-xl border border-primary/25 bg-primary/5 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold">الدفع عبر InstaPay</p>
+                        <p className="text-xs text-muted-foreground">
+                          حوّل المبلغ على الرقم التالي ثم أدخل بيانات التحويل للتفعيل الفوري:
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-lg border bg-background px-3 py-2.5">
+                      <div>
+                        <span className="text-[11px] text-muted-foreground">رقم InstaPay</span>
+                        <p className="font-mono text-base font-extrabold tracking-wide text-primary">
+                          {INSTAPAY_NUMBER}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          navigator.clipboard.writeText(INSTAPAY_NUMBER);
+                          toast.success('تم نسخ رقم InstaPay');
+                        }}
+                      >
+                        <Copy className="me-1.5 h-3.5 w-3.5" />
+                        نسخ
+                      </Button>
+                    </div>
+
+                    {data.providerRef?.startsWith('INSTAPAY:') ? (
+                      <div className="space-y-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-center">
+                        <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300">
+                          تم استلام بيانات التحويل — جاري المراجعة والتفعيل خلال دقائق
+                        </p>
+                        <Button asChild variant="outline" size="sm" className="w-full">
+                          <a
+                            href={`https://wa.me/2${INSTAPAY_NUMBER}?text=${encodeURIComponent(
+                              `السلام عليكم، قمت بتحويل مبلغ ${data.amount} ${data.currency} عبر InstaPay لاشتراك باقة ${data.planName} (${data.company.name}) - كود الطلب: ${data.token}`,
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <MessageCircle className="me-2 h-4 w-4 text-emerald-600" />
+                            إرسال صورة التحويل على واتساب لتسريع التفعيل
+                          </a>
+                        </Button>
+                      </div>
                     ) : (
-                      <CreditCard className="me-2 h-4 w-4" />
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          submitInstapay.mutate();
+                        }}
+                        className="space-y-3"
+                      >
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">رقم الموبايل / عنوان InstaPay المحوّل منه</Label>
+                          <Input
+                            required
+                            placeholder="01012345678"
+                            value={senderPhone}
+                            onChange={(e) => setSenderPhone(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">رقم العملية المرجعي (اختياري)</Label>
+                          <Input
+                            placeholder="مثال: 4123456789"
+                            value={referenceNumber}
+                            onChange={(e) => setReferenceNumber(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">صورة إيصال التحويل (إجباري)</Label>
+                          <Input
+                            required
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={(e) => onSelectReceipt(e.target.files?.[0])}
+                          />
+                          {receiptName && (
+                            <p className="text-[11px] text-emerald-600">تم إرفاق: {receiptName}</p>
+                          )}
+                        </div>
+                        <Button
+                          type="submit"
+                          className="w-full"
+                          disabled={
+                            submitInstapay.isPending ||
+                            !senderPhone.trim() ||
+                            !receiptDataUrl
+                          }
+                        >
+                          {submitInstapay.isPending ? (
+                            <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                          ) : (
+                            <CreditCard className="me-2 h-4 w-4" />
+                          )}
+                          تأكيد إرسال التحويل
+                        </Button>
+                      </form>
                     )}
-                    {t('checkout.confirmMock')}
-                  </Button>
+                  </div>
                 ) : (
                   data.checkoutUrl && (
                     <Button asChild className="w-full">

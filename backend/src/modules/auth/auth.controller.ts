@@ -1,6 +1,13 @@
 import { Router } from 'express';
 import { authService } from './auth.service';
-import { loginSchema, refreshSchema, registerSchema, switchCompanySchema } from './auth.dto';
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  refreshSchema,
+  registerSchema,
+  resetPasswordSchema,
+  switchCompanySchema,
+} from './auth.dto';
 import { validate } from '../../common/middleware/validate';
 import { asyncHandler } from '../../common/utils/asyncHandler';
 import { requireAuth } from './auth.middleware';
@@ -120,5 +127,37 @@ authRouter.post(
   asyncHandler(async (req, res) => {
     const result = await authService.switchCompany(req.user!.sub, req.body.companyId);
     res.json({ success: true, data: result });
+  }),
+);
+
+/**
+ * @openapi
+ * /auth/forgot-password:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Request a password reset link by email
+ */
+authRouter.post(
+  '/forgot-password',
+  validate(forgotPasswordSchema),
+  asyncHandler(async (req, res) => {
+    const data = await authService.forgotPassword(req.body.email);
+    res.json({ success: true, data });
+  }),
+);
+
+/**
+ * @openapi
+ * /auth/reset-password:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Reset password using a signed reset token
+ */
+authRouter.post(
+  '/reset-password',
+  validate(resetPasswordSchema),
+  asyncHandler(async (req, res) => {
+    const data = await authService.resetPassword(req.body.token, req.body.password);
+    res.json({ success: true, data });
   }),
 );

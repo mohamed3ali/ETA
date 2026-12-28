@@ -8,10 +8,14 @@ const round = (n: number, d = 5): number => {
   return Math.round((Number(n) + Number.EPSILON) * f) / f;
 };
 
-const buildAddress = (full?: string | null): EtaAddress => ({
+const buildAddress = (
+  full?: string | null,
+  governate?: string | null,
+  regionCity?: string | null,
+): EtaAddress => ({
   country: 'EG',
-  governate: 'Cairo',
-  regionCity: 'Cairo',
+  governate: governate?.trim() || 'Cairo',
+  regionCity: regionCity?.trim() || 'Cairo',
   street: full || 'N/A',
   buildingNumber: '1',
 });
@@ -26,10 +30,38 @@ export const mapInvoiceToEta = (
   invoice: Invoice & { items: Invoice['items']; customer: Customer; company?: Company },
   company: Company,
 ): EtaDocument => {
+  const taxTotalsMap = new Map<string, number>();
+  const currency = (invoice.currency || 'EGP').toUpperCase();
+  const exchangeRate =
+    currency === 'EGP' ? 1 : Math.max(0.0001, Number(invoice.exchangeRate || 1));
+
+  let totalSalesAmount = 0;
+  let totalDiscountAmount = 0;
+  let netAmount = 0;
+  let totalAmount = 0;
+
   const lines: EtaInvoiceLine[] = invoice.items.map((item) => {
-    const salesTotal = round(Number(item.quantity) * Number(item.unitPrice));
-    const netTotal = round(salesTotal - Number(item.discount ?? 0));
-    const taxAmount = round(Number(item.taxAmount));
+    const amountSold = round(Number(item.unitPrice));
+    const amountEGP = round(amountSold * exchangeRate);
+    const salesTotal = round(Number(item.quantity) * amountEGP);
+    const discountEgp = round(Number(item.discount ?? 0) * exchangeRate);
+    const netTotal = round(salesTotal - discountEgp);
+    const taxAmount = round(Number(item.taxAmount) * exchangeRate);
+    const taxRate = Number(item.taxRate);
+    const taxType = item.taxType || 'T1';
+    const isWithholding = taxType === 'T4';
+    const lineTotal = isWithholding ? round(netTotal - taxAmount) : round(netTotal + taxAmount);
+    const subType =
+      item.taxSubType ||
+      (taxType === 'T4' ? 'W001' : taxRate === 0 ? 'V001' : 'V009');
+
+    totalSalesAmount = round(totalSalesAmount + salesTotal);
+    totalDiscountAmount = round(totalDiscountAmount + discountEgp);
+    netAmount = round(netAmount + netTotal);
+    totalAmount = round(totalAmount + lineTotal);
+
+    taxTotalsMap.set(taxType, round((taxTotalsMap.get(taxType) ?? 0) + taxAmount));
+
     return {
       description: item.description,
       itemType: item.etaCodeType,
@@ -38,34 +70,55 @@ export const mapInvoiceToEta = (
       quantity: Number(item.quantity),
       internalCode: item.id,
       salesTotal,
-      total: round(netTotal + taxAmount),
+      total: lineTotal,
       netTotal,
       itemsDiscount: 0,
-      unitValue: {
-        currencySold: invoice.currency,
-        amountEGP: Number(item.unitPrice),
-      },
+      unitValue:
+        currency === 'EGP'
+          ? { currencySold: 'EGP', amountEGP }
+          : {
+              currencySold: currency,
+              amountSold,
+              currencyExchangeRate: round(exchangeRate, 4),
+              amountEGP,
+            },
       discount: {
         rate: 0,
-        amount: Number(item.discount ?? 0),
+        amount: discountEgp,
       },
       taxableItems: [
         {
-          taxType: 'T1',
-          subType: 'V009',
-          rate: Number(item.taxRate),
+          taxType,
+          subType,
+          rate: taxRate,
           amount: taxAmount,
         },
       ],
     };
   });
 
+  const taxTotals = Array.from(taxTotalsMap.entries()).map(([taxType, amount]) => ({
+    taxType,
+    amount,
+  }));
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const dateTimeIssued =
+    invoice.issueDate === todayIso
+      ? new Date(Date.now() - 60_000).toISOString()
+      : new Date(`${invoice.issueDate}T12:00:00Z`).toISOString();
+
+  const refUuid =
+    (invoice as unknown as { referencedEtaUuid?: string }).referencedEtaUuid ||
+    invoice.etaInternalId;
+  const isCreditOrDebit = invoice.type === 'c' || invoice.type === 'd';
+
   return {
     issuer: {
       type: 'B',
       id: company.taxRegistrationNumber,
       name: company.name,
-      address: buildAddress(company.address),
+      address: buildAddress(company.address, company.governate, company.regionCity),
     },
     receiver: {
       type: mapReceiverType(invoice.customer.type),
@@ -75,16 +128,20 @@ export const mapInvoiceToEta = (
     },
     documentType: invoice.type,
     documentTypeVersion: '1.0',
-    dateTimeIssued: new Date(`${invoice.issueDate}T00:00:00Z`).toISOString(),
-    taxpayerActivityCode: '4711', // default — should be configurable per company
+    dateTimeIssued,
+    taxpayerActivityCode: company.taxpayerActivityCode || '4711',
     internalID: invoice.invoiceNumber,
     invoiceLines: lines,
-    totalDiscountAmount: round(Number(invoice.totalDiscount)),
-    totalSalesAmount: round(Number(invoice.subtotal)),
-    netAmount: round(Number(invoice.subtotal) - Number(invoice.totalDiscount)),
-    taxTotals: [{ taxType: 'T1', amount: round(Number(invoice.totalTax)) }],
-    totalAmount: round(Number(invoice.total)),
+    totalDiscountAmount,
+    totalSalesAmount,
+    netAmount,
+    taxTotals:
+      taxTotals.length > 0
+        ? taxTotals
+        : [{ taxType: 'T1', amount: round(Math.abs(Number(invoice.totalTax)) * exchangeRate) }],
+    totalAmount,
     extraDiscountAmount: 0,
     totalItemsDiscountAmount: 0,
+    ...(isCreditOrDebit && refUuid ? { references: [refUuid] } : {}),
   };
 };

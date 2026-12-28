@@ -17,7 +17,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <h2 className="text-3xl font-bold">{t('auth.side.title')}</h2>
           <p className="text-white/80">{t('auth.side.sub')}</p>
         </div>
-        <p className="text-sm text-white/60">© {new Date().getFullYear()} ETA SaaS</p>
+        <p className="text-sm text-white/60">© {new Date().getFullYear()} Fawtarak</p>
       </div>
       <div className="relative flex items-center justify-center p-6">
         <div className="absolute end-4 top-4">

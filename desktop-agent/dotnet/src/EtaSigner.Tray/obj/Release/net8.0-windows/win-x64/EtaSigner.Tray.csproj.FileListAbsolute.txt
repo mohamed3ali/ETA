@@ -612,3 +612,4 @@ D:\ETA\desktop-agent\dotnet\src\EtaSigner.Tray\obj\Release\net8.0-windows\win-x6
 D:\ETA\desktop-agent\dotnet\src\EtaSigner.Tray\obj\Release\net8.0-windows\win-x64\refint\EtaSigner.dll
 D:\ETA\desktop-agent\dotnet\src\EtaSigner.Tray\obj\Release\net8.0-windows\win-x64\EtaSigner.Tray.genruntimeconfig.cache
 D:\ETA\desktop-agent\dotnet\src\EtaSigner.Tray\obj\Release\net8.0-windows\win-x64\ref\EtaSigner.dll
+D:\ETA\desktop-agent\dotnet\src\EtaSigner.Tray\obj\Release\net8.0-windows\win-x64\EtaSigner.Tray.sourcelink.json

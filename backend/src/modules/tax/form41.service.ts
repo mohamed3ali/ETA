@@ -8,7 +8,6 @@ import {
   WITHHOLDING_RATES,
   type Quarter,
 } from './tax.utils';
-import { seedForm41MockIfEmpty } from './tax.seed';
 
 const form41Repo = () => AppDataSource.getRepository(Form41Return);
 const entryRepo = () => AppDataSource.getRepository(WithholdingEntry);
@@ -20,7 +19,6 @@ async function getOrCreateForm41(companyId: string, year: number, quarter: strin
       form41Repo().create({ companyId, year, quarter }),
     );
   }
-  await seedForm41MockIfEmpty(companyId, row);
   return form41Repo().findOneOrFail({ where: { id: row.id, companyId } });
 }
 

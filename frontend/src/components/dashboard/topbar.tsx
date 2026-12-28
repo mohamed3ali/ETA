@@ -1,7 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Moon, Sun, LogOut, Menu, User as UserIcon } from 'lucide-react';
+import { Moon, Sun, LogOut, Menu, User as UserIcon, X } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,8 +18,10 @@ import { useT } from '@/lib/i18n';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { NotificationsBell } from '@/components/dashboard/notifications-bell';
 import { CompanySwitcher } from '@/components/dashboard/company-switcher';
+import { Sidebar } from '@/components/dashboard/sidebar';
 
 export function Topbar() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const router = useRouter();
   const t = useT();
   const { theme, setTheme } = useTheme();
@@ -35,13 +38,20 @@ export function Topbar() {
     : '?';
 
   return (
-    <header className="flex h-16 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-xl md:px-6">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" className="md:hidden">
-          <Menu className="h-5 w-5" />
-        </Button>
-        <CompanySwitcher />
-      </div>
+    <>
+      <header className="flex h-14 items-center justify-between border-b border-border/60 bg-background/80 px-5 backdrop-blur-xl md:px-8">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="md:hidden"
+            aria-label="Open menu"
+            onClick={() => setMobileMenuOpen(true)}
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+          <CompanySwitcher />
+        </div>
       <div className="flex items-center gap-2">
         <LanguageSwitcher />
         <NotificationsBell />
@@ -85,5 +95,27 @@ export function Topbar() {
         </DropdownMenu>
       </div>
     </header>
+
+    {mobileMenuOpen && (
+      <div className="fixed inset-0 z-50 flex md:hidden">
+        <div
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+        <div className="relative z-10 flex h-full">
+          <Sidebar mobile onNavigate={() => setMobileMenuOpen(false)} />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Close menu"
+            className="m-2 h-9 w-9 rounded-full bg-background/90 text-foreground shadow-md"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <X className="h-5 w-5" />
+          </Button>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

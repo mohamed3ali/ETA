@@ -34,6 +34,15 @@ export class Company extends BaseEntity {
   @Column({ type: 'varchar', length: 500, nullable: true })
   address?: string;
 
+  @Column({ type: 'varchar', length: 20, default: '4711' })
+  taxpayerActivityCode!: string;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  governate?: string | null;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  regionCity?: string | null;
+
   @Column({ type: 'varchar', length: 10, default: 'EGP' })
   defaultCurrency!: string;
 
@@ -46,6 +55,9 @@ export class Company extends BaseEntity {
 
   @Column({ type: 'varchar', length: 20, default: 'preprod' })
   etaEnvironment!: 'preprod' | 'production';
+
+  @Column({ type: 'varchar', length: 20, default: 'eta' })
+  operatingMode!: 'eta' | 'standalone';
 
   @Column({ type: 'enum', enum: CompanyStatus, default: CompanyStatus.TRIAL })
   status!: CompanyStatus;

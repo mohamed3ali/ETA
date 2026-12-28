@@ -27,6 +27,12 @@ import { VatPurchaseManual } from '../modules/tax/vat-purchase-manual.entity';
 import { Form41Return } from '../modules/tax/form41-return.entity';
 import { WithholdingEntry } from '../modules/tax/withholding-entry.entity';
 import { CompanyInvite } from '../modules/team/company-invite.entity';
+import { BulkImportBatch } from '../modules/bulk-imports/bulk-import-batch.entity';
+import { BulkImportRow } from '../modules/bulk-imports/bulk-import-row.entity';
+import { PosDevice } from '../modules/pos/pos-device.entity';
+import { FirmTask } from '../modules/firm/firm-task.entity';
+import { ClientDocument } from '../modules/firm/client-document.entity';
+import { Supplier } from '../modules/suppliers/supplier.entity';
 
 export const AppDataSource = new DataSource({
   type: 'mysql',
@@ -65,6 +71,12 @@ export const AppDataSource = new DataSource({
     Form41Return,
     WithholdingEntry,
     CompanyInvite,
+    BulkImportBatch,
+    BulkImportRow,
+    PosDevice,
+    FirmTask,
+    ClientDocument,
+    Supplier,
   ],
   migrations: ['dist/database/migrations/*.js'],
   charset: 'utf8mb4_unicode_ci',

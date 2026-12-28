@@ -22,8 +22,8 @@ internal static class Program
 
         var useMock = string.Equals(
             Environment.GetEnvironmentVariable("ETA_SIGNER_MOCK"),
-            "false",
-            StringComparison.OrdinalIgnoreCase) is false;
+            "true",
+            StringComparison.OrdinalIgnoreCase);
 
         ICadesSigner signer = useMock
             ? new MockCadesSigner(Environment.GetEnvironmentVariable("ETA_SIGNER_MOCK_RIN") ?? "123456789")

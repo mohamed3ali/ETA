@@ -29,6 +29,12 @@ export class InvoiceItem extends BaseEntity {
   @Column({ type: 'decimal', precision: 6, scale: 2, default: 14 })
   taxRate!: number; // %
 
+  @Column({ type: 'varchar', length: 10, default: 'T1' })
+  taxType!: string;
+
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  taxSubType?: string | null;
+
   @Column({ type: 'decimal', precision: 18, scale: 4, default: 0 })
   taxAmount!: number;
 

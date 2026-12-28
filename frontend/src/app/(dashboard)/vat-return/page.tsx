@@ -51,6 +51,7 @@ interface VatPurchase {
   netAmount: number;
   vatAmount: number;
   grossAmount: number;
+  excludedFromVat?: boolean;
   notes?: string;
 }
 
@@ -60,6 +61,8 @@ interface VatReturnData {
   summary: {
     outputVat: number;
     inputVat: number;
+    carriedForwardCredit?: number;
+    creditBalance?: number;
     netVat: number;
     salesTotal: number;
     purchasesCount: number;
@@ -106,7 +109,14 @@ export default function VatReturnPage() {
       ).data.data,
   });
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<PurchaseForm>({
+  const suppliersQuery = useQuery({
+    queryKey: ['suppliers-select'],
+    queryFn: async () =>
+      (await api.get<{ data: Array<{ id: string; name: string; taxRegistrationNumber?: string }> }>('/suppliers'))
+        .data.data,
+  });
+
+  const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm<PurchaseForm>({
     resolver: zodResolver(purchaseSchema),
   });
 
@@ -174,6 +184,14 @@ export default function VatReturnPage() {
       toast.success(t('vat.filed'));
       qc.invalidateQueries({ queryKey });
       qc.invalidateQueries({ queryKey: ['tax-calendar'] });
+    },
+  });
+
+  const toggleExclude = useMutation({
+    mutationFn: async (id: string) =>
+      (await api.patch(`/vat-return/purchase/${id}/toggle-exclude`)).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey });
     },
   });
 
@@ -252,6 +270,24 @@ export default function VatReturnPage() {
             <Download className="me-2 h-4 w-4" />
             {t('vat.exportPdf')}
           </Button>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              const res = await api.get('/vat-return/export/csv', {
+                params: { year, month },
+                responseType: 'blob',
+              });
+              const url = URL.createObjectURL(res.data);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `vat-return-${year}-${month}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            <Download className="me-2 h-4 w-4" />
+            تصدير CSV للبوابة
+          </Button>
           {status === 'draft' && (
             <Button variant="secondary" onClick={() => markReady.mutate()}>
               {t('vat.markReady')}
@@ -269,8 +305,22 @@ export default function VatReturnPage() {
       <div className="grid gap-4 md:grid-cols-4">
         {[
           { label: t('vat.summary.output'), value: data?.summary.outputVat },
-          { label: t('vat.summary.input'), value: data?.summary.inputVat },
-          { label: t('vat.summary.net'), value: data?.summary.netVat },
+          {
+            label: t('vat.summary.input'),
+            value: data?.summary.inputVat,
+            hint:
+              (data?.summary.carriedForwardCredit ?? 0) > 0
+                ? `+ رصيد مرحّل: ${formatCurrency(data?.summary.carriedForwardCredit ?? 0)}`
+                : undefined,
+          },
+          {
+            label: t('vat.summary.net'),
+            value: data?.summary.netVat,
+            hint:
+              (data?.summary.creditBalance ?? 0) > 0
+                ? `رصيد دائن مرحّل للشهر التالي: ${formatCurrency(data?.summary.creditBalance ?? 0)}`
+                : undefined,
+          },
           { label: t('vat.summary.sales'), value: data?.summary.salesTotal },
         ].map((card) => (
           <Card key={card.label}>
@@ -283,7 +333,12 @@ export default function VatReturnPage() {
               {query.isLoading ? (
                 <Skeleton className="h-7 w-24" />
               ) : (
-                <p className="text-2xl font-bold">{formatCurrency(card.value ?? 0)}</p>
+                <>
+                  <p className="text-2xl font-bold">{formatCurrency(card.value ?? 0)}</p>
+                  {card.hint && (
+                    <p className="mt-1 text-xs font-medium text-emerald-600">{card.hint}</p>
+                  )}
+                </>
               )}
             </CardContent>
           </Card>
@@ -321,14 +376,28 @@ export default function VatReturnPage() {
                   </TableRow>
                 ))}
               {data?.purchases.map((p) => (
-                <TableRow key={p.id}>
-                  <TableCell>{p.supplierName}</TableCell>
+                <TableRow
+                  key={p.id}
+                  className={p.excludedFromVat ? 'opacity-50' : undefined}
+                >
+                  <TableCell className={p.excludedFromVat ? 'line-through' : undefined}>
+                    {p.supplierName}
+                  </TableCell>
                   <TableCell>{p.supplierTaxId ?? '—'}</TableCell>
                   <TableCell>{p.invoiceNumber ?? '—'}</TableCell>
                   <TableCell>{p.invoiceDate ?? '—'}</TableCell>
                   <TableCell className="text-end">{formatCurrency(p.netAmount)}</TableCell>
                   <TableCell className="text-end">{formatCurrency(p.vatAmount)}</TableCell>
                   <TableCell className="text-end">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="me-1 h-8 px-2 text-xs"
+                      onClick={() => toggleExclude.mutate(p.id)}
+                      disabled={status === 'filed' || toggleExclude.isPending}
+                    >
+                      {p.excludedFromVat ? 'تضمين' : 'استبعاد'}
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon"
@@ -364,6 +433,33 @@ export default function VatReturnPage() {
             onSubmit={handleSubmit((v) => save.mutate(v))}
             className="space-y-4"
           >
+            {(suppliersQuery.data ?? []).length > 0 && (
+              <div>
+                <Label>اختيار مورد مسجل (اختياري)</Label>
+                <Select
+                  onValueChange={(id) => {
+                    const s = suppliersQuery.data?.find((x) => x.id === id);
+                    if (s) {
+                      setValue('supplierName', s.name);
+                      if (s.taxRegistrationNumber) {
+                        setValue('supplierTaxId', s.taxRegistrationNumber);
+                      }
+                    }
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="اختر من قائمة الموردين لتعبئة البيانات تلقائيًا" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(suppliersQuery.data ?? []).map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name} {s.taxRegistrationNumber ? `(${s.taxRegistrationNumber})` : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div>
               <Label>{t('vat.col.supplier')}</Label>
               <Input {...register('supplierName')} />

@@ -20,16 +20,16 @@ const PLAN_META: Record<
   PlanId,
   { monthly: number; yearly: number; quota: number; nameKey: string }
 > = {
-  starter: { monthly: 299, yearly: 2_990, quota: 200, nameKey: 'landing.plan.starter' },
+  starter: { monthly: 25, yearly: 249, quota: 200, nameKey: 'landing.plan.starter' },
   professional: {
-    monthly: 699,
-    yearly: 6_990,
+    monthly: 79,
+    yearly: 799,
     quota: 1_000,
     nameKey: 'landing.plan.professional',
   },
   enterprise: {
-    monthly: 1_999,
-    yearly: 19_990,
+    monthly: 249,
+    yearly: 2_499,
     quota: 10_000,
     nameKey: 'landing.plan.enterprise',
   },
@@ -58,13 +58,13 @@ function CheckoutInner() {
   const auth = useAuthStore();
 
   const planParam = (params.get('plan') ?? 'professional') as PlanId;
-  const billingParam = (params.get('billing') ?? 'monthly') as BillingPeriod;
+  const billingParam = (params.get('billing') ?? 'yearly') as BillingPeriod;
 
   const [plan, setPlan] = useState<PlanId>(
     ALL_PLANS.includes(planParam) ? planParam : 'professional',
   );
   const [billing, setBilling] = useState<BillingPeriod>(
-    billingParam === 'yearly' ? 'yearly' : 'monthly',
+    billingParam === 'monthly' ? 'monthly' : 'yearly',
   );
 
   const meta = PLAN_META[plan];

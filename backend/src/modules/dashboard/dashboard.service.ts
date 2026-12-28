@@ -1,5 +1,6 @@
 import { AppDataSource } from '../../database/data-source';
 import { Invoice, InvoiceStatus } from '../invoices/invoice.entity';
+import { EtaPortalDocument } from '../eta/eta-portal-document.entity';
 import { Company } from '../companies/company.entity';
 import { CompanyMembership } from '../companies/company-membership.entity';
 import { VatReturn } from '../tax/vat-return.entity';
@@ -10,6 +11,7 @@ import dayjs from 'dayjs';
 export const dashboardService = {
   async getMetrics(companyId: string) {
     const repo = AppDataSource.getRepository(Invoice);
+    const portalRepo = AppDataSource.getRepository(EtaPortalDocument);
 
     const startOfMonth = dayjs().startOf('month').format('YYYY-MM-DD');
     const endOfMonth = dayjs().endOf('month').format('YYYY-MM-DD');
@@ -22,6 +24,11 @@ export const dashboardService = {
       overdueCount,
       monthAgg,
       ytdAgg,
+      portalTotal,
+      portalValid,
+      portalRejected,
+      portalMonthAgg,
+      portalYtdAgg,
     ] = await Promise.all([
       repo.count({ where: { companyId } }),
       repo.count({ where: { companyId, status: InvoiceStatus.ACCEPTED } }),
@@ -45,81 +52,210 @@ export const dashboardService = {
         .where('i.companyId = :companyId', { companyId })
         .andWhere('YEAR(i.issueDate) = YEAR(CURRENT_DATE())')
         .getRawOne<{ revenue: string | null; vat: string | null }>(),
+      portalRepo
+        .createQueryBuilder('p')
+        .where('p.companyId = :companyId', { companyId })
+        .andWhere("p.direction = 'Sent'")
+        .andWhere(
+          'NOT EXISTS (SELECT 1 FROM invoices inv WHERE inv.companyId = p.companyId AND inv.etaUuid = p.uuid AND inv.deleted_at IS NULL)',
+        )
+        .getCount(),
+      portalRepo
+        .createQueryBuilder('p')
+        .where('p.companyId = :companyId', { companyId })
+        .andWhere("p.direction = 'Sent'")
+        .andWhere("p.status = 'Valid'")
+        .andWhere(
+          'NOT EXISTS (SELECT 1 FROM invoices inv WHERE inv.companyId = p.companyId AND inv.etaUuid = p.uuid AND inv.deleted_at IS NULL)',
+        )
+        .getCount(),
+      portalRepo
+        .createQueryBuilder('p')
+        .where('p.companyId = :companyId', { companyId })
+        .andWhere("p.direction = 'Sent'")
+        .andWhere("p.status = 'Rejected'")
+        .andWhere(
+          'NOT EXISTS (SELECT 1 FROM invoices inv WHERE inv.companyId = p.companyId AND inv.etaUuid = p.uuid AND inv.deleted_at IS NULL)',
+        )
+        .getCount(),
+      portalRepo
+        .createQueryBuilder('p')
+        .select('SUM(p.total)', 'revenue')
+        .addSelect('SUM(GREATEST(p.total - p.netAmount, 0))', 'vat')
+        .where('p.companyId = :companyId', { companyId })
+        .andWhere("p.direction = 'Sent'")
+        .andWhere("p.status = 'Valid'")
+        .andWhere('DATE(p.dateTimeIssued) BETWEEN :s AND :e', { s: startOfMonth, e: endOfMonth })
+        .andWhere(
+          'NOT EXISTS (SELECT 1 FROM invoices inv WHERE inv.companyId = p.companyId AND inv.etaUuid = p.uuid AND inv.deleted_at IS NULL)',
+        )
+        .getRawOne<{ revenue: string | null; vat: string | null }>(),
+      portalRepo
+        .createQueryBuilder('p')
+        .select('SUM(p.total)', 'revenue')
+        .addSelect('SUM(GREATEST(p.total - p.netAmount, 0))', 'vat')
+        .where('p.companyId = :companyId', { companyId })
+        .andWhere("p.direction = 'Sent'")
+        .andWhere("p.status = 'Valid'")
+        .andWhere('YEAR(p.dateTimeIssued) = YEAR(CURRENT_DATE())')
+        .andWhere(
+          'NOT EXISTS (SELECT 1 FROM invoices inv WHERE inv.companyId = p.companyId AND inv.etaUuid = p.uuid AND inv.deleted_at IS NULL)',
+        )
+        .getRawOne<{ revenue: string | null; vat: string | null }>(),
     ]);
 
     return {
       counts: {
-        total: totalInvoices,
-        accepted: acceptedCount,
-        rejected: rejectedCount,
+        total: totalInvoices + portalTotal,
+        accepted: acceptedCount + portalValid,
+        rejected: rejectedCount + portalRejected,
         paid: paidCount,
         overdue: overdueCount,
       },
       thisMonth: {
-        revenue: Number(monthAgg?.revenue ?? 0),
-        vat: Number(monthAgg?.vat ?? 0),
+        revenue: Number(monthAgg?.revenue ?? 0) + Number(portalMonthAgg?.revenue ?? 0),
+        vat: Number(monthAgg?.vat ?? 0) + Number(portalMonthAgg?.vat ?? 0),
       },
       yearToDate: {
-        revenue: Number(ytdAgg?.revenue ?? 0),
-        vat: Number(ytdAgg?.vat ?? 0),
+        revenue: Number(ytdAgg?.revenue ?? 0) + Number(portalYtdAgg?.revenue ?? 0),
+        vat: Number(ytdAgg?.vat ?? 0) + Number(portalYtdAgg?.vat ?? 0),
       },
     };
   },
 
   async getRevenueByMonth(companyId: string, months = 12) {
-    const rows = await AppDataSource.getRepository(Invoice)
-      .createQueryBuilder('i')
-      .select("DATE_FORMAT(i.issueDate, '%Y-%m')", 'month')
-      .addSelect('SUM(i.total)', 'revenue')
-      .addSelect('SUM(i.totalTax)', 'vat')
-      .addSelect('COUNT(*)', 'count')
-      .where('i.companyId = :companyId', { companyId })
-      .andWhere('i.issueDate >= :since', {
-        since: dayjs().subtract(months - 1, 'month').startOf('month').format('YYYY-MM-DD'),
-      })
-      .groupBy("DATE_FORMAT(i.issueDate, '%Y-%m')")
-      .orderBy('month', 'ASC')
-      .getRawMany<{ month: string; revenue: string; vat: string; count: string }>();
+    const since = dayjs().subtract(months - 1, 'month').startOf('month').format('YYYY-MM-DD');
+    const [rows, portalRows] = await Promise.all([
+      AppDataSource.getRepository(Invoice)
+        .createQueryBuilder('i')
+        .select("DATE_FORMAT(i.issueDate, '%Y-%m')", 'month')
+        .addSelect('SUM(i.total)', 'revenue')
+        .addSelect('SUM(i.totalTax)', 'vat')
+        .addSelect('COUNT(*)', 'count')
+        .where('i.companyId = :companyId', { companyId })
+        .andWhere('i.issueDate >= :since', { since })
+        .groupBy("DATE_FORMAT(i.issueDate, '%Y-%m')")
+        .getRawMany<{ month: string; revenue: string; vat: string; count: string }>(),
+      AppDataSource.getRepository(EtaPortalDocument)
+        .createQueryBuilder('p')
+        .select("DATE_FORMAT(p.dateTimeIssued, '%Y-%m')", 'month')
+        .addSelect('SUM(p.total)', 'revenue')
+        .addSelect('SUM(GREATEST(p.total - p.netAmount, 0))', 'vat')
+        .addSelect('COUNT(*)', 'count')
+        .where('p.companyId = :companyId', { companyId })
+        .andWhere("p.direction = 'Sent'")
+        .andWhere("p.status = 'Valid'")
+        .andWhere('DATE(p.dateTimeIssued) >= :since', { since })
+        .andWhere(
+          'NOT EXISTS (SELECT 1 FROM invoices inv WHERE inv.companyId = p.companyId AND inv.etaUuid = p.uuid AND inv.deleted_at IS NULL)',
+        )
+        .groupBy("DATE_FORMAT(p.dateTimeIssued, '%Y-%m')")
+        .getRawMany<{ month: string; revenue: string; vat: string; count: string }>(),
+    ]);
 
-    return rows.map((r) => ({
-      month: r.month,
-      revenue: Number(r.revenue),
-      vat: Number(r.vat),
-      count: Number(r.count),
-    }));
+    const merged = new Map<string, { month: string; revenue: number; vat: number; count: number }>();
+    for (const r of [...rows, ...portalRows]) {
+      const cur = merged.get(r.month) ?? { month: r.month, revenue: 0, vat: 0, count: 0 };
+      cur.revenue += Number(r.revenue);
+      cur.vat += Number(r.vat);
+      cur.count += Number(r.count);
+      merged.set(r.month, cur);
+    }
+
+    return Array.from(merged.values()).sort((a, b) => a.month.localeCompare(b.month));
   },
 
   async getTopCustomers(companyId: string, limit = 5) {
-    const rows = await AppDataSource.getRepository(Invoice)
-      .createQueryBuilder('i')
-      .leftJoin('i.customer', 'customer')
-      .select('customer.id', 'customerId')
-      .addSelect('customer.name', 'customerName')
-      .addSelect('SUM(i.total)', 'revenue')
-      .addSelect('COUNT(*)', 'invoices')
-      .where('i.companyId = :companyId', { companyId })
-      .andWhere('i.status != :rejected', { rejected: InvoiceStatus.REJECTED })
-      .groupBy('customer.id')
-      .addGroupBy('customer.name')
-      .orderBy('revenue', 'DESC')
-      .limit(limit)
-      .getRawMany<{ customerId: string; customerName: string; revenue: string; invoices: string }>();
+    const [rows, portalRows] = await Promise.all([
+      AppDataSource.getRepository(Invoice)
+        .createQueryBuilder('i')
+        .leftJoin('i.customer', 'customer')
+        .select('customer.id', 'customerId')
+        .addSelect('customer.name', 'customerName')
+        .addSelect('SUM(i.total)', 'revenue')
+        .addSelect('COUNT(*)', 'invoices')
+        .where('i.companyId = :companyId', { companyId })
+        .andWhere('i.status != :rejected', { rejected: InvoiceStatus.REJECTED })
+        .groupBy('customer.id')
+        .addGroupBy('customer.name')
+        .getRawMany<{ customerId: string; customerName: string; revenue: string; invoices: string }>(),
+      AppDataSource.getRepository(EtaPortalDocument)
+        .createQueryBuilder('p')
+        .select("COALESCE(p.receiverId, p.receiverName, 'portal')", 'customerId')
+        .addSelect("COALESCE(p.receiverName, 'عميل بوابة الضرائب')", 'customerName')
+        .addSelect('SUM(p.total)', 'revenue')
+        .addSelect('COUNT(*)', 'invoices')
+        .where('p.companyId = :companyId', { companyId })
+        .andWhere("p.direction = 'Sent'")
+        .andWhere("p.status = 'Valid'")
+        .andWhere(
+          'NOT EXISTS (SELECT 1 FROM invoices inv WHERE inv.companyId = p.companyId AND inv.etaUuid = p.uuid AND inv.deleted_at IS NULL)',
+        )
+        .groupBy('p.receiverId')
+        .addGroupBy('p.receiverName')
+        .getRawMany<{ customerId: string; customerName: string; revenue: string; invoices: string }>(),
+    ]);
 
-    return rows.map((r) => ({
-      customerId: r.customerId,
-      customerName: r.customerName,
-      revenue: Number(r.revenue),
-      invoices: Number(r.invoices),
-    }));
+    const merged = new Map<string, { customerId: string; customerName: string; revenue: number; invoices: number }>();
+    for (const r of [...rows, ...portalRows]) {
+      const key = (r.customerName || 'Unknown').trim();
+      const cur = merged.get(key) ?? {
+        customerId: r.customerId || key,
+        customerName: key,
+        revenue: 0,
+        invoices: 0,
+      };
+      cur.revenue += Number(r.revenue);
+      cur.invoices += Number(r.invoices);
+      merged.set(key, cur);
+    }
+
+    return Array.from(merged.values())
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, limit);
   },
 
   async getRecentInvoices(companyId: string, limit = 10) {
-    return AppDataSource.getRepository(Invoice).find({
-      where: { companyId },
-      relations: ['customer'],
-      order: { createdAt: 'DESC' },
-      take: limit,
-    });
+    const [local, portal] = await Promise.all([
+      AppDataSource.getRepository(Invoice).find({
+        where: { companyId },
+        relations: ['customer'],
+        order: { issueDate: 'DESC', createdAt: 'DESC' },
+        take: limit,
+      }),
+      AppDataSource.getRepository(EtaPortalDocument)
+        .createQueryBuilder('p')
+        .where('p.companyId = :companyId', { companyId })
+        .andWhere("p.direction = 'Sent'")
+        .andWhere(
+          'NOT EXISTS (SELECT 1 FROM invoices inv WHERE inv.companyId = p.companyId AND inv.etaUuid = p.uuid AND inv.deleted_at IS NULL)',
+        )
+        .orderBy('p.dateTimeIssued', 'DESC')
+        .take(limit)
+        .getMany(),
+    ]);
+
+    const mappedPortal = portal.map((p) => ({
+      id: p.id,
+      invoiceNumber: p.internalId || p.uuid.slice(0, 12),
+      issueDate: dayjs(p.dateTimeIssued).format('YYYY-MM-DD'),
+      status:
+        p.status === 'Valid'
+          ? InvoiceStatus.ACCEPTED
+          : p.status === 'Rejected' || p.status === 'Invalid'
+            ? InvoiceStatus.REJECTED
+            : p.status === 'Cancelled'
+              ? InvoiceStatus.CANCELLED
+              : InvoiceStatus.SUBMITTED,
+      total: Number(p.total),
+      currency: 'EGP',
+      customer: { id: p.receiverId || p.id, name: p.receiverName || 'عميل بوابة الضرائب' },
+      isPortal: true,
+    }));
+
+    return [...local, ...mappedPortal]
+      .sort((a, b) => String(b.issueDate).localeCompare(String(a.issueDate)))
+      .slice(0, limit);
   },
 
   /**

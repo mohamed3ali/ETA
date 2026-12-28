@@ -17,6 +17,7 @@ import {
   Clock,
   CheckCircle2,
   XCircle,
+  MessageCircle,
 } from 'lucide-react';
 
 import { api } from '@/lib/api';
@@ -387,6 +388,18 @@ export default function TeamPage() {
                       >
                         <Copy className="me-1 h-3.5 w-3.5" /> {t('team.inviteCopy')}
                       </Button>
+                      <Button asChild variant="outline" size="sm">
+                        <a
+                          href={`https://wa.me/?text=${encodeURIComponent(
+                            `مرحباً، تمت دعوتك للانضمام إلى ${company?.name ?? 'فريقنا'} على منصة فوترك. رابط قبول الدعوة:\n${i.inviteUrl}`,
+                          )}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <MessageCircle className="me-1 h-3.5 w-3.5 text-emerald-600" />
+                          واتساب
+                        </a>
+                      </Button>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -513,6 +526,18 @@ export default function TeamPage() {
                   onClick={() => copyLink(lastInviteUrl)}
                 >
                   <Copy className="h-3.5 w-3.5" />
+                </Button>
+                <Button asChild type="button" variant="outline" size="sm">
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(
+                      `مرحباً، تمت دعوتك للانضمام إلى ${company?.name ?? 'فريقنا'} على منصة فوترك. رابط قبول الدعوة:\n${lastInviteUrl}`,
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="إرسال عبر واتساب"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+                  </a>
                 </Button>
               </div>
             </div>

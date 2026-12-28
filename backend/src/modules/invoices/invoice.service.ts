@@ -115,7 +115,11 @@ export const invoiceService = {
         invoiceNumber,
         issueDate: input.issueDate,
         dueDate: input.dueDate ?? null,
-        currency: input.currency ?? 'EGP',
+        currency: (input.currency ?? 'EGP').toUpperCase(),
+        exchangeRate:
+          (input.currency ?? 'EGP').toUpperCase() === 'EGP'
+            ? 1
+            : Number(input.exchangeRate ?? 1),
         notes: input.notes,
         subtotal: totals.subtotal,
         totalDiscount: totals.totalDiscount,
@@ -124,7 +128,7 @@ export const invoiceService = {
       });
       await manager.getRepository(Invoice).save(invoice);
 
-      const items = totals.lines.map((l) =>
+      const items = totals.lines.map((l, idx) =>
         manager.getRepository(InvoiceItem).create({
           invoiceId: invoice.id,
           productId: l.productId ?? undefined,
@@ -136,6 +140,8 @@ export const invoiceService = {
           unitPrice: l.unitPrice,
           discount: l.discount,
           taxRate: l.taxRate,
+          taxType: enriched[idx]?.taxType ?? 'T1',
+          taxSubType: enriched[idx]?.taxSubType ?? null,
           taxAmount: l.taxAmount,
           lineTotal: l.lineTotal,
         }),
@@ -175,7 +181,7 @@ export const invoiceService = {
       if (input.items) {
         await manager.getRepository(InvoiceItem).delete({ invoiceId: inv.id });
         const totals = calculateInvoiceTotals(input.items);
-        const items = totals.lines.map((l) =>
+        const items = totals.lines.map((l, idx) =>
           manager.getRepository(InvoiceItem).create({
             invoiceId: inv.id,
             productId: l.productId ?? undefined,
@@ -187,6 +193,8 @@ export const invoiceService = {
             unitPrice: l.unitPrice,
             discount: l.discount,
             taxRate: l.taxRate,
+            taxType: input.items?.[idx]?.taxType ?? 'T1',
+            taxSubType: input.items?.[idx]?.taxSubType ?? null,
             taxAmount: l.taxAmount,
             lineTotal: l.lineTotal,
           }),

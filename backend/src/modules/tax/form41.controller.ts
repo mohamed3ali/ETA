@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../auth/auth.middleware';
+import { requireFeature } from '../subscriptions/subscription.middleware';
 import { validate } from '../../common/middleware/validate';
 import { asyncHandler } from '../../common/utils/asyncHandler';
 import { form41Service } from './form41.service';
@@ -15,7 +16,7 @@ import { form41ExcelService } from './form41-excel.service';
 import { form41PdfService } from './form41-pdf.service';
 
 export const form41Router = Router();
-form41Router.use(requireAuth);
+form41Router.use(requireAuth, requireFeature('taxReturns'));
 
 form41Router.get(
   '/',
@@ -102,5 +103,28 @@ form41Router.get(
       `attachment; filename="form41-${quarter}-${year}.xlsx"`,
     );
     res.send(buf);
+  }),
+);
+
+form41Router.get(
+  '/export/csv',
+  asyncHandler(async (req, res) => {
+    const year = Number(req.query.year) || new Date().getFullYear();
+    const quarter = String(req.query.quarter || 'Q1');
+    const summary = await form41Service.getForm(req.user!.companyId, year, quarter as any);
+    const lines = [
+      'Vendor Name,Tax Registration Number,Invoice Number,Date,Payment Type,Gross Amount,Tax Rate,Withheld Amount,Net Amount',
+      ...(summary.entries ?? []).map(
+        (e: any) =>
+          `"${(e.vendorName || '').replace(/"/g, '""')}",${e.vendorTaxId || ''},${e.invoiceNumber || ''},${e.paymentDate},${e.paymentType},${e.grossAmount},${e.taxRate},${e.taxWithheld},${Number(e.grossAmount) - Number(e.taxWithheld)}`,
+      ),
+    ];
+    const csv = '\uFEFF' + lines.join('\r\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="form41-${quarter}-${year}.csv"`,
+    );
+    res.send(csv);
   }),
 );

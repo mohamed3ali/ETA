@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { FatorixBrand } from '@/components/brand/fatorix-logo';
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,6 +22,7 @@ import {
   FileText,
   Headphones,
   LayoutDashboard,
+  Lock,
   Mail,
   Menu,
   MessageCircle,
@@ -52,11 +54,14 @@ export function LandingPage() {
   const Arrow = dir === 'rtl' ? ArrowLeft : ArrowRight;
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
+    <div className="min-h-screen overflow-x-hidden bg-background pb-20 text-foreground sm:pb-0">
       <Navbar />
       <Hero ArrowIcon={Arrow} />
       <IntegrationMarquee />
       <StatsStrip />
+      <TrustAssuranceSection />
+      <OperatingModesSection ArrowIcon={Arrow} />
+      <IndustriesSection />
       <HowItWorksSection />
       <FeaturesSection />
       <ModulesCatalogSection />
@@ -68,6 +73,8 @@ export function LandingPage() {
       <FaqSection />
       <CtaSection ArrowIcon={Arrow} />
       <Footer />
+      <WhatsAppFloat />
+      <MobileStickyBar />
     </div>
   );
 }
@@ -105,14 +112,8 @@ function Navbar() {
       )}
     >
       <div className="container mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 lg:h-[4.25rem]">
-        <Link href="/" className="group flex items-center gap-2.5">
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary via-indigo-600 to-violet-600 text-primary-foreground shadow-lg shadow-primary/25 transition-transform group-hover:scale-105">
-            <Sparkles className="h-5 w-5" />
-            <span className="absolute -inset-0.5 -z-10 rounded-xl bg-gradient-to-br from-primary to-violet-600 opacity-40 blur-md" />
-          </div>
-          <span className="text-lg font-bold tracking-tight">
-            ETA<span className="bg-gradient-to-l from-primary to-violet-600 bg-clip-text text-transparent"> SaaS</span>
-          </span>
+        <Link href="/" className="group transition-transform hover:scale-[1.02]">
+          <FatorixBrand />
         </Link>
 
         <nav className="hidden items-center gap-8 lg:flex">
@@ -289,39 +290,72 @@ function HeroBullet({
 
 function HeroPreview() {
   const t = useT();
+  const { locale } = useI18n();
+  const isAr = locale === 'ar';
+  const [previewMode, setPreviewMode] = useState<'eta' | 'standalone'>('eta');
 
   return (
-    <div className="relative mx-auto mt-16 max-w-5xl md:mt-20">
-      <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-tr from-primary/30 via-indigo-400/15 to-violet-500/20 blur-2xl animate-pulse-glow" />
+    <div className="relative mx-auto mt-14 max-w-5xl md:mt-18">
+      <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-tr from-primary/25 via-indigo-400/15 to-emerald-500/15 blur-2xl animate-pulse-glow" />
 
-      {/* floating badges */}
-      <div className="pointer-events-none absolute -start-2 top-8 z-10 hidden animate-float rounded-xl border border-emerald-500/20 bg-card/95 px-3 py-2 shadow-lg backdrop-blur-md md:block lg:-start-8">
-        <div className="flex items-center gap-2 text-xs font-semibold">
+      {/* floating trust badges */}
+      <div className="pointer-events-none absolute -start-2 top-10 z-10 hidden animate-float rounded-xl border border-emerald-500/25 bg-card/95 px-3.5 py-2.5 shadow-lg backdrop-blur-md md:block lg:-start-8">
+        <div className="flex items-center gap-2.5 text-xs font-semibold">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600">
             <Check className="h-4 w-4" />
           </span>
-          <span>{t('landing.preview.accepted')}</span>
+          <span>{previewMode === 'eta' ? t('landing.preview.accepted') : isAr ? 'PDF + QR + واتساب فوري' : 'Instant PDF + QR + WhatsApp'}</span>
         </div>
       </div>
-      <div
-        className="pointer-events-none absolute -end-2 top-24 z-10 hidden animate-float rounded-xl border border-primary/20 bg-card/95 px-3 py-2 shadow-lg backdrop-blur-md md:block lg:-end-8"
-        style={{ animationDelay: '1.5s' }}
-      >
-        <div className="flex items-center gap-2 text-xs font-semibold">
+
+      <div className="pointer-events-none absolute -end-2 bottom-10 z-10 hidden animate-float rounded-xl border border-primary/25 bg-card/95 px-3.5 py-2.5 shadow-lg backdrop-blur-md md:block lg:-end-8" style={{ animationDelay: '1.2s' }}>
+        <div className="flex items-center gap-2.5 text-xs font-semibold">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/15 text-primary">
-            <Bot className="h-4 w-4" />
+            <ShieldCheck className="h-4 w-4" />
           </span>
-          {t('landing.preview.aiAssistant')}
+          <span>{isAr ? 'توقيع محلي آمن · USB Token' : 'Local USB Token Signing'}</span>
         </div>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xl ring-1 ring-black/5 dark:ring-white/10">
-        <div className="flex items-center gap-2 border-b border-border bg-muted/50 px-4 py-3">
-          <span className="h-3 w-3 rounded-full bg-red-400/90" />
-          <span className="h-3 w-3 rounded-full bg-amber-400/90" />
-          <span className="h-3 w-3 rounded-full bg-emerald-400/90" />
-          <div className="mx-auto flex h-7 min-w-[200px] items-center justify-center rounded-md bg-background/80 px-4 text-[11px] text-muted-foreground ring-1 ring-border/60">
-            app.eta-saas.com/dashboard
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/60 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <span className="h-3 w-3 rounded-full bg-red-400/90" />
+            <span className="h-3 w-3 rounded-full bg-amber-400/90" />
+            <span className="h-3 w-3 rounded-full bg-emerald-400/90" />
+          </div>
+
+          <div className="flex h-7 items-center justify-center rounded-md bg-background/90 px-4 text-[11px] font-medium text-muted-foreground ring-1 ring-border/60">
+            <Lock className="me-1.5 h-3 w-3 text-emerald-500" />
+            app.fawtarak.com/dashboard
+          </div>
+
+          {/* Interactive mode switcher */}
+          <div className="inline-flex items-center rounded-lg border border-border/70 bg-background p-0.5 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => setPreviewMode('eta')}
+              className={cn(
+                'rounded-md px-2.5 py-1 transition-all',
+                previewMode === 'eta'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {isAr ? 'وضع الضرائب (ETA)' : 'ETA Mode'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewMode('standalone')}
+              className={cn(
+                'rounded-md px-2.5 py-1 transition-all',
+                previewMode === 'standalone'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {isAr ? 'فوترة داخلية' : 'Standalone'}
+            </button>
           </div>
         </div>
 
@@ -329,25 +363,31 @@ function HeroPreview() {
           <PreviewCard
             tone="primary"
             label={t('landing.preview.kpi.revenue')}
-            value="٢٤٨٬٠٠٠ ج.م"
+            value={previewMode === 'eta' ? '٢٤٨٬٠٠٠ ج.م' : '٩٤٬٥٠٠ ج.م'}
             delta="+18%"
           />
           <PreviewCard
             tone="emerald"
             label={t('landing.preview.kpi.invoices')}
-            value="١٬٢٤٢"
+            value={previewMode === 'eta' ? '١٬٢٤٢' : '٣٨٦'}
             delta="+22%"
           />
           <PreviewCard
             tone="amber"
-            label={t('landing.preview.kpi.collected')}
-            value="١٨٩٬٢٠٠ ج.م"
-            delta="+11%"
+            label={previewMode === 'eta' ? (isAr ? 'ضريبة القيمة المضافة' : 'Net VAT') : t('landing.preview.kpi.collected')}
+            value={previewMode === 'eta' ? '٣٤٬٧٢٠ ج.م' : '٨٩٬٢٠٠ ج.م'}
+            delta={previewMode === 'eta' ? 'جاهز للإقرار' : '+11%'}
           />
 
           <div className="col-span-1 rounded-xl border border-border bg-card p-4 shadow-sm md:col-span-2">
             <div className="mb-4 flex items-center justify-between">
-              <div className="text-sm font-semibold">{t('landing.preview.chart')}</div>
+              <div className="text-sm font-semibold">
+                {previewMode === 'eta'
+                  ? t('landing.preview.chart')
+                  : isAr
+                    ? 'إيرادات الفواتير الداخلية وروابط الدفع'
+                    : 'Standalone Invoices & Payment Links'}
+              </div>
               <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-600">
                 +12%
               </span>
@@ -358,18 +398,27 @@ function HeroPreview() {
           <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
             <div className="mb-3 text-sm font-semibold">{t('landing.preview.recent')}</div>
             <ul className="space-y-2.5">
-              {['#INV-1042', '#INV-1041', '#INV-1040'].map((n, i) => (
+              {(previewMode === 'eta'
+                ? ['#ETA-1042', '#ETA-1041', '#ETA-1040']
+                : ['#INV-409', '#INV-408', '#INV-407']
+              ).map((n, i) => (
                 <li key={n} className="flex items-center justify-between rounded-lg bg-muted/40 px-2.5 py-2 text-xs">
                   <span className="font-mono text-muted-foreground">{n}</span>
                   <StatusPill
                     label={
-                      i === 0
-                        ? t('landing.preview.paid')
-                        : i === 1
-                          ? t('landing.preview.pending')
-                          : t('landing.preview.accepted')
+                      previewMode === 'eta'
+                        ? i === 0
+                          ? t('landing.preview.accepted')
+                          : i === 1
+                            ? t('landing.preview.paid')
+                            : t('landing.preview.pending')
+                        : i === 0
+                          ? t('landing.preview.paid')
+                          : isAr
+                            ? 'أُرسل واتساب'
+                            : 'Sent WhatsApp'
                     }
-                    variant={i === 0 ? 'paid' : i === 1 ? 'pending' : 'accepted'}
+                    variant={i === 0 ? 'accepted' : i === 1 ? 'paid' : 'pending'}
                   />
                 </li>
               ))}
@@ -454,7 +503,6 @@ function IntegrationMarquee() {
     { icon: MessageCircle, label: 'WhatsApp' },
     { icon: ScrollText, label: t('landing.module.etaReader.title') },
     { icon: Receipt, label: t('landing.module.vatReturn.title') },
-    { icon: Bot, label: t('landing.module.assistant.title') },
     { icon: Briefcase, label: t('landing.module.firm.title') },
     { icon: ShieldCheck, label: t('landing.compliance.cloud') },
   ];
@@ -519,6 +567,304 @@ function StatsStrip() {
         </div>
       </div>
     </section>
+  );
+}
+
+/* ─────────────────────────────  OPERATING MODES  ───────────────────────────── */
+
+function TrustAssuranceSection() {
+  const { locale } = useI18n();
+  const isAr = locale === 'ar';
+  const pillars = [
+    {
+      icon: Lock,
+      title: isAr ? 'بياناتك مشفرة وآمنة 100%' : 'Encrypted & Isolated Data',
+      desc: isAr
+        ? 'مفاتيح الربط (Client Secret) وفواتير كل شركة معزولة ومشفرة بالكامل.'
+        : 'Every company tenant and ETA credential is isolated and encrypted.',
+    },
+    {
+      icon: ShieldCheck,
+      title: isAr ? 'الختم الإلكتروني لا يغادر جهازك' : 'Local USB Token Signing',
+      desc: isAr
+        ? 'برنامج EtaSigner يوقّع الفاتورة محلياً على جهازك باستخدام التوكين دون رفع أي شهادات.'
+        : 'EtaSigner signs documents locally via your USB Token—keys never leave your PC.',
+    },
+    {
+      icon: FileSpreadsheet,
+      title: isAr ? 'تصدير مطابق لبوابة الضرائب' : 'ETA-Ready Excel & Tax Returns',
+      desc: isAr
+        ? 'ملفات Excel تفصيلية، إقرار القيمة المضافة، ونموذج 41 جاهزة للمراجعة المحاسبية.'
+        : 'Detailed Excel exports, VAT return summaries, and Form 41 ready for accountants.',
+    },
+    {
+      icon: MessageCircle,
+      title: isAr ? 'دعم فني مصري عبر واتساب' : 'Direct Egyptian WhatsApp Support',
+      desc: isAr
+        ? 'فريق دعم متاح لمساعدتك في الربط مع المصلحة أو تشغيل الختم خطوة بخطوة.'
+        : 'Hands-on support to help you connect ETA and run your e-Seal smoothly.',
+    },
+  ];
+
+  return (
+    <section className="py-10 md:py-14">
+      <div className="container mx-auto max-w-7xl px-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {pillars.map((p) => (
+            <div
+              key={p.title}
+              className="group rounded-2xl border border-border/70 bg-card/80 p-5 shadow-sm backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+            >
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                <p.icon className="h-5 w-5" />
+              </div>
+              <h3 className="text-sm font-bold text-foreground">{p.title}</h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{p.desc}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function WhatsAppFloat() {
+  const { locale } = useI18n();
+  const isAr = locale === 'ar';
+  return (
+    <a
+      href={`https://wa.me/201555075083?text=${encodeURIComponent(
+        isAr
+          ? 'السلام عليكم، محتاج استفسار عن منصة فوترك (Fawtarak).'
+          : 'Hello, I have a question about Fawtarak.',
+      )}`}
+      target="_blank"
+      rel="noreferrer"
+      aria-label="WhatsApp Support"
+      className="fixed bottom-20 end-4 z-40 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-600/30 transition-transform hover:scale-105 hover:bg-emerald-500 sm:bottom-6 sm:end-6"
+    >
+      <MessageCircle className="h-4 w-4" />
+      <span>{isAr ? 'تواصل واتساب' : 'WhatsApp'}</span>
+    </a>
+  );
+}
+
+function OperatingModesSection({ ArrowIcon }: { ArrowIcon: typeof ArrowLeft }) {
+  const { locale } = useI18n();
+  const isAr = locale === 'ar';
+
+  return (
+    <section className="relative py-16 md:py-24">
+      <div className="container mx-auto max-w-7xl px-4">
+        <div className="mx-auto max-w-3xl text-center">
+          <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 text-xs font-bold text-primary">
+            <Zap className="h-3.5 w-3.5" />
+            {isAr ? 'ميزة حصرية في السوق المصري' : 'Exclusive Flexibility'}
+          </span>
+          <h2 className="mt-4 text-3xl font-extrabold tracking-tight md:text-4xl">
+            {isAr
+              ? 'ابدأ فواتيرك فورًا حتى بدون تسجيل في الضرائب — وحوّل لـ ETA وقت ما تجهز'
+              : 'Start invoicing today without ETA — switch to full ETA anytime'}
+          </h2>
+          <p className="mt-3 text-base text-muted-foreground">
+            {isAr
+              ? 'فوترك بتديك وضعين في حساب واحد — ابدأ بالفوترة الداخلية اليوم وحوّل لربط مصلحة الضرائب بضغطة واحدة بدون ما تفقد أي بيانات.'
+              : 'Fawtarak gives you two modes in one account — start Standalone invoicing today and upgrade to full ETA compliance with one click.'}
+          </p>
+        </div>
+
+        <div className="mt-12 grid gap-6 lg:grid-cols-2">
+          <div className="relative flex flex-col rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/5 via-card to-card p-8 shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl">
+            <div className="flex items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                <ReceiptText className="h-3.5 w-3.5" />
+                {isAr ? 'وضع Standalone (بدون ضرائب)' : 'Standalone Mode (No Tax)'}
+              </span>
+              <span className="text-xs font-semibold text-muted-foreground">
+                {isAr ? 'بدون Client ID أو فلاشة ختم' : 'No Client ID or eSeal required'}
+              </span>
+            </div>
+            <h3 className="mt-4 text-2xl font-bold">
+              {isAr ? 'للمشاريع الناشئة والـ Freelancers' : 'For Freelancers & Growing Teams'}
+            </h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {isAr
+                ? 'أصدر فواتير احترافية، حصّل فلوسك أونلاين، وتابع عملاءك بواجهة نظيفة وخالية من أي تعقيد ضريبي.'
+                : 'Issue branded invoices, collect payments online, and manage clients with zero tax complexity.'}
+            </p>
+            <ul className="mt-6 flex-1 space-y-3 text-sm">
+              {(isAr
+                ? [
+                    'فواتير وإيصالات PDF + QR فورية بلوجو وبيانات شركتك',
+                    'روابط دفع أونلاين (Paymob) + تذكيرات واتساب جاهزة',
+                    'إدارة العملاء والمنتجات والموردين والمدفوعات',
+                    'إخفاء تلقائي لقوائم الضرائب وETA لتبسيط الشاشة',
+                  ]
+                : [
+                    'Instant PDF + QR invoices & receipts with your brand',
+                    'Paymob online payment links + WhatsApp reminders',
+                    'Customers, products, suppliers & payments ledger',
+                    'Clean UI with ETA/tax menus hidden automatically',
+                  ]
+              ).map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="relative flex flex-col rounded-2xl border border-primary/35 bg-gradient-to-br from-primary/5 via-card to-card p-8 shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl">
+            <div className="flex items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-2 rounded-full bg-primary/15 px-3 py-1 text-xs font-bold text-primary">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {isAr ? 'وضع ETA الكامل (مربوط بالضرائب)' : 'Full ETA Mode (Tax Compliant)'}
+              </span>
+              <span className="text-xs font-semibold text-primary">
+                {isAr ? 'تحويل فوري من الإعدادات' : 'One-click switch in Settings'}
+              </span>
+            </div>
+            <h3 className="mt-4 text-2xl font-bold">
+              {isAr ? 'للشركات والمتاجر ومكاتب المحاسبة' : 'For Registered Businesses & Firms'}
+            </h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {isAr
+                ? 'أول ما تطلع ملفك الضريبي، فعّل وضع ETA واستلم منظومة الفاتورة والإيصال والإقرارات الضريبية كاملة.'
+                : 'When you register with ETA, flip the switch for full e-Invoicing, e-Receipts & tax filings.'}
+            </p>
+            <ul className="mt-6 flex-1 space-y-3 text-sm">
+              {(isAr
+                ? [
+                    'اعتماد فوري للفواتير والإيصالات + الختم الإلكتروني EtaSigner',
+                    'مزامنة ذكية مع بوابة الضرائب + تصدير Excel متقدم (شيتين + ألوان)',
+                    'إقرار القيمة المضافة بالرصيد الدائن المرحل + نموذج 41 (CSV للبوابة)',
+                    'رفع مجمع من Shopify وAmazon وNoon وEasyOrders',
+                  ]
+                : [
+                    'Real-time ETA invoice & receipt submission + EtaSigner',
+                    'Smart Portal Sync + Advanced 2-sheet Excel export',
+                    'VAT Return with carried-forward credit + Form 41 CSV',
+                    'Bulk import for Shopify, Amazon, Noon & EasyOrders',
+                  ]
+              ).map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div className="mt-8 text-center">
+          <Button asChild size="lg" className="px-8">
+            <Link href="/register">
+              {isAr ? 'ابدأ تجربتك المجانية (14 يوم) واختر وضعك الآن' : 'Start 14-day Free Trial & Choose Your Mode'}
+              <ArrowIcon className="ms-2 h-4 w-4 rtl-flip" />
+            </Link>
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ─────────────────────────────  INDUSTRIES  ───────────────────────────── */
+
+function IndustriesSection() {
+  const { locale } = useI18n();
+  const isAr = locale === 'ar';
+  const cards = [
+    {
+      icon: Briefcase,
+      title: isAr ? 'مكاتب المحاسبة والضرائب' : 'Accounting & Tax Firms',
+      desc: isAr
+        ? 'أدر عشرات الشركات من حساب واحد، وزّع المهام على الأقسام، وتابع التزام العملاء وتجديد المستندات تلقائيًا.'
+        : 'Manage dozens of client companies from one hub, assign department tasks, and track compliance automatically.',
+      badge: isAr ? 'إدارة حتى 100 ملف' : 'Multi-client hub',
+    },
+    {
+      icon: FileSpreadsheet,
+      title: isAr ? 'التجارة الإلكترونية والشركات' : 'E-Commerce & Retail',
+      desc: isAr
+        ? 'ارفع طلبات Shopify وAmazon وNoon وEasyOrders بملف Excel واحد، راجع الأخطاء، وأصدر مئات الفواتير دفعة واحدة.'
+        : 'Bulk-import orders from Shopify, Amazon, Noon & EasyOrders via Excel, fix errors inline, and submit in one click.',
+      badge: isAr ? 'رفع مجمع Excel/CSV' : 'Bulk Excel/CSV',
+    },
+    {
+      icon: ReceiptText,
+      title: isAr ? 'العيادات والمراكز الطبية' : 'Clinics & Medical Centers',
+      desc: isAr
+        ? 'أصدر إيصالًا إلكترونيًا بـ QR Code لكل كشف أو جلسة من الموبايل في ثوانٍ، مع إدارة الفروع وصلاحيات الاستقبال.'
+        : 'Issue e-receipts with QR codes for every visit or service from mobile in seconds, across all branches.',
+      badge: isAr ? 'تشغيل من الموبايل' : 'Mobile-ready POS',
+    },
+    {
+      icon: Building2,
+      title: isAr ? 'المدارس والمعاهد والأكاديميات' : 'Schools & Institutes',
+      desc: isAr
+        ? 'إيصالات إلكترونية لمصروفات الطلاب والكورسات الأونلاين برفع مجمع دون تغيير نظام الإدارة الحالي.'
+        : 'Issue e-receipts for student tuition and online courses in bulk without replacing your existing LMS.',
+      badge: isAr ? 'توافق مع أي LMS' : 'LMS compatible',
+    },
+  ];
+
+  return (
+    <section className="py-12 md:py-16">
+      <div className="container mx-auto max-w-7xl px-4">
+        <div className="mx-auto mb-10 max-w-2xl text-center">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3.5 py-1 text-xs font-semibold text-primary">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            <span>{isAr ? 'مصمم لكل القطاعات في مصر' : 'Built for every Egyptian sector'}</span>
+          </div>
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl md:text-4xl">
+            {isAr ? 'منصة واحدة تناسب طبيعة نشاطك' : 'One platform tailored to your business'}
+          </h2>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {cards.map((c) => {
+            const Icon = c.icon;
+            return (
+              <div
+                key={c.title}
+                className="group flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-6 shadow-sm transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg"
+              >
+                <div>
+                  <div className="mb-4 flex items-center justify-between">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                      {c.badge}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold">{c.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{c.desc}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MobileStickyBar() {
+  const t = useT();
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/95 p-3 backdrop-blur-xl sm:hidden">
+      <div className="flex items-center gap-2">
+        <Button asChild variant="outline" className="flex-1">
+          <Link href="/login">{t('common.signIn')}</Link>
+        </Button>
+        <Button asChild className="flex-[1.6] shadow-md shadow-primary/20">
+          <Link href="/register">{t('common.getStarted')}</Link>
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -750,7 +1096,6 @@ function ModulesCatalogSection() {
     intelligence: [
       { icon: LayoutDashboard, key: 'dashboard', color: 'text-primary', bg: 'bg-primary/10' },
       { icon: BarChart3, key: 'reports', color: 'text-teal-600', bg: 'bg-teal-500/10' },
-      { icon: Bot, key: 'assistant', color: 'text-violet-600', bg: 'bg-violet-500/10' },
     ],
   };
 
@@ -936,7 +1281,7 @@ function ToolMock({ icon: Icon, tag }: { icon: typeof Receipt; tag: string }) {
       <div className="overflow-hidden rounded-2xl border border-border bg-background shadow-2xl ring-1 ring-black/5">
         <div className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
           <span className="font-mono font-medium">{tag}</span>
-          <span className="rounded bg-primary/10 px-2 py-0.5 font-semibold text-primary">ETA SaaS</span>
+          <span className="rounded bg-primary/10 px-2 py-0.5 font-semibold text-primary">Fatorix</span>
         </div>
         <div className="space-y-3 p-5">
           <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
@@ -1080,67 +1425,156 @@ function ComplianceStrip() {
 
 type PlanId = 'starter' | 'professional' | 'enterprise';
 
+interface PlanAddon {
+  label: string;
+  price: string;
+}
+
 interface PlanDef {
   id: PlanId;
   name: string;
   desc: string;
   monthly: number;
   yearly: number;
+  originalMonthly: number;
+  originalYearly: number;
+  discountPercent: number;
   quota: number;
   features: string[];
+  addons: PlanAddon[];
   popular?: boolean;
 }
 
 function PricingSection({ ArrowIcon }: { ArrowIcon: typeof ArrowLeft }) {
   const t = useT();
-  const [yearly, setYearly] = useState(false);
+  const { locale } = useI18n();
+  const isAr = locale === 'ar';
+  const [yearly, setYearly] = useState(true);
 
   const plans: PlanDef[] = [
     {
       id: 'starter',
       name: t('landing.plan.starter'),
-      desc: t('landing.plan.starterDesc'),
-      monthly: 299,
-      yearly: 2_990,
+      desc: isAr
+        ? 'للمشاريع الناشئة والـ Freelancers (تعمل بوضع Standalone أو ETA)'
+        : 'For startups & freelancers (Standalone or ETA mode)',
+      monthly: 25,
+      yearly: 249,
+      originalMonthly: 40,
+      originalYearly: 400,
+      discountPercent: 38,
       quota: 200,
-      features: [
-        t('landing.plan.feat1'),
-        t('landing.plan.feat2'),
-        t('landing.plan.feat3'),
-        t('landing.plan.feat.starter1'),
-      ],
+      features: isAr
+        ? [
+            '200 فاتورة سنويًا برصيد واضح ومباشر',
+            'حتى 3 مستخدمين مشمولين مجانًا',
+            'تعمل بوضع Standalone (بدون ضرائب) أو ETA',
+            'روابط الدفع أونلاين (Paymob) وتذكيرات واتساب',
+            'حاسبة الضرائب والمرتبات وقسيمة الراتب',
+            'تصدير Excel (ملخص + تفاصيل الأصناف)',
+          ]
+        : [
+            '200 invoices/year with clear, transparent quota',
+            'Up to 3 users included free',
+            'Works in Standalone (no-tax) or ETA mode',
+            'Paymob payment links & WhatsApp reminders',
+            'Tax & Salary Payslip calculator',
+            'Excel export (Summary + Line items)',
+          ],
+      addons: isAr
+        ? [
+            { label: 'مستخدمون إضافيون (حتى 3)', price: 'مشمول مجانًا' },
+            { label: 'روابط الدفع وواتساب', price: 'مشمول مجانًا' },
+            { label: 'تهيئة وتدريب مخصص', price: '500 ج.م' },
+          ]
+        : [
+            { label: 'Up to 3 team users', price: 'Included Free' },
+            { label: 'Paymob & WhatsApp links', price: 'Included Free' },
+            { label: 'Dedicated onboarding', price: '500 EGP' },
+          ],
     },
     {
       id: 'professional',
       name: t('landing.plan.professional'),
-      desc: t('landing.plan.proDesc'),
-      monthly: 699,
-      yearly: 6_990,
+      desc: isAr
+        ? 'بدون تعقيد النقاط! للشركات والمتاجر الإلكترونية والعيادات'
+        : 'No point-math tricks! For businesses, e-commerce & clinics',
+      monthly: 79,
+      yearly: 799,
+      originalMonthly: 120,
+      originalYearly: 1_200,
+      discountPercent: 33,
       quota: 1_000,
       popular: true,
-      features: [
-        t('landing.plan.feat1'),
-        t('landing.plan.feat2'),
-        t('landing.plan.feat3'),
-        t('landing.plan.feat.pro1'),
-        t('landing.plan.feat.pro2'),
-      ],
+      features: isAr
+        ? [
+            'رصيد واضح: حتى 1,000 فاتورة/شهر (بدون خدعة النقاط)',
+            'مستخدمون غير محدودين + نقطة بيع POS مشمولة مجانًا',
+            'الربط الكامل مع مصلحة الضرائب (ETA + EtaSigner)',
+            'الرفع المجمع لمتاجر Shopify, Amazon, Noon, EasyOrders',
+            'المزامنة الذكية لبوابة الضرائب (صادر + وارد + أصناف)',
+            'إقرار القيمة المضافة ونموذج 41 (تصدير CSV للبوابة)',
+            'الفواتير الدورية وتنبيهات المتأخرات التلقائية',
+          ]
+        : [
+            'Clear quota: up to 1,000 invoices/mo (no point math)',
+            'Unlimited users + 1 POS device included free',
+            'Full ETA Integration + EtaSigner eSeal',
+            'Bulk import for Shopify, Amazon, Noon & EasyOrders',
+            'Smart ETA Portal Sync (Sent + Received + Line items)',
+            'VAT Return & Form 41 (Portal CSV export)',
+            'Recurring invoices & automated overdue alerts',
+          ],
+      addons: isAr
+        ? [
+            { label: 'المستخدمون الإضافيون', price: 'مشمول مجانًا' },
+            { label: 'نقطة بيع إضافية (POS)', price: '400 ج.م' },
+            { label: '+5,000 فاتورة إضافية', price: '450 ج.م' },
+          ]
+        : [
+            { label: 'Unlimited team users', price: 'Included Free' },
+            { label: 'Extra POS device', price: '400 EGP' },
+            { label: '+5,000 extra invoices', price: '450 EGP' },
+          ],
     },
     {
       id: 'enterprise',
       name: t('landing.plan.enterprise'),
-      desc: t('landing.plan.entDesc'),
-      monthly: 1_999,
-      yearly: 19_990,
+      desc: isAr
+        ? 'لمكاتب المحاسبة والشركات متعددة الفروع (أي ~25 ج.م فقط للشركة في السنة!)'
+        : 'For accounting firms & multi-branch teams (~25 EGP/company/year)',
+      monthly: 249,
+      yearly: 2_499,
+      originalMonthly: 350,
+      originalYearly: 4_000,
+      discountPercent: 38,
       quota: 10_000,
-      features: [
-        t('landing.plan.feat1'),
-        t('landing.plan.feat2'),
-        t('landing.plan.feat3'),
-        t('landing.plan.feat.ent1'),
-        t('landing.plan.feat.ent2'),
-        t('landing.plan.feat.ent3'),
-      ],
+      features: isAr
+        ? [
+            'إيصالات إلكترونية غير محدودة + حتى 5 أجهزة POS مشمولة',
+            'إدارة حتى 100 شركة وملف ضريبي من حساب واحد',
+            'أرشيف المستندات وإدارة البوابات مشمول مجانًا',
+            'لوحة مهام مكاتب المحاسبة + مهام التجديد التلقائية',
+            'تقرير التزام العملاء (آخر 14 يوم)',
+            'مستخدمون غير محدودين ودعم فني ذو أولوية',
+          ]
+        : [
+            'Unlimited E-Receipts + up to 5 POS devices included',
+            'Manage up to 100 client companies in one account',
+            'Document archive & portal management included free',
+            'Accounting Firm Task Board & auto-renewal tasks',
+            '14-day Client Compliance tracking',
+            'Unlimited users & priority support',
+          ],
+      addons: isAr
+        ? [
+            { label: 'المستندات وإدارة البوابات', price: 'مشمول مجانًا' },
+            { label: 'تهيئة وتدريب مخصص للفريق', price: '500 ج.م' },
+          ]
+        : [
+            { label: 'Documents & portal management', price: 'Included Free' },
+            { label: 'Dedicated team onboarding', price: '500 EGP' },
+          ],
     },
   ];
 
@@ -1181,7 +1615,32 @@ function PricingSection({ ArrowIcon }: { ArrowIcon: typeof ArrowLeft }) {
           </div>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-2.5 text-xs">
+          {(isAr
+            ? [
+                'بدون خدعة النقاط — عدد فواتير واضح',
+                'فوترة بدون ETA (Standalone) متاحة',
+                'مستخدمين ومستندات مشمولين بدون رسوم خفية',
+                'باقات مرنة تبدأ من 249 ج.م سنويًا',
+              ]
+            : [
+                'No point-math tricks — clear invoice quotas',
+                'Standalone (no-ETA) invoicing included',
+                'Users & document archive included free',
+                'Flexible plans starting at 249 EGP/year',
+              ]
+          ).map((badge) => (
+            <span
+              key={badge}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1.5 font-semibold text-emerald-700 dark:text-emerald-300"
+            >
+              <Check className="h-3.5 w-3.5 shrink-0" />
+              {badge}
+            </span>
+          ))}
+        </div>
+
+        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
           <div className="flex flex-col rounded-2xl border border-dashed border-border bg-muted/20 p-7">
             <div className="text-sm font-semibold text-muted-foreground">{t('landing.plan.trial')}</div>
             <div className="mt-2 flex items-baseline gap-2">
@@ -1190,7 +1649,20 @@ function PricingSection({ ArrowIcon }: { ArrowIcon: typeof ArrowLeft }) {
             </div>
             <p className="mt-3 text-sm text-muted-foreground">{t('landing.plan.trialDesc')}</p>
             <ul className="mt-6 flex-1 space-y-3 text-sm">
-              {[t('landing.plan.trial1'), t('landing.plan.trial2'), t('landing.plan.trial3')].map((f) => (
+              {(isAr
+                ? [
+                    'كل المميزات مفتوحة لمدة 14 يومًا',
+                    'يدعم وضع ETA أو الفوترة الداخلية (Standalone)',
+                    'المزامنة الذكية + الرفع المجمع + التقارير الضريبية',
+                    'روابط الدفع وتذكيرات واتساب (وضع تجريبي/فعلي)',
+                  ]
+                : [
+                    'All features unlocked for 14 days',
+                    'Supports ETA Mode or Standalone Mode',
+                    'Smart Sync + Bulk Import + Tax Reports',
+                    'Payment links & WhatsApp reminders',
+                  ]
+              ).map((f) => (
                 <li key={f} className="flex gap-2.5">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <span>{f}</span>
@@ -1223,8 +1695,12 @@ function PlanCard({
   ArrowIcon: typeof ArrowLeft;
 }) {
   const t = useT();
+  const { locale } = useI18n();
+  const isAr = locale === 'ar';
   const price = yearly ? plan.yearly : plan.monthly;
+  const originalPrice = yearly ? plan.originalYearly : plan.originalMonthly;
   const per = yearly ? t('landing.billing.perYear') : t('landing.billing.perMonth');
+  const currencyLabel = isAr ? 'ج.م' : 'EGP';
 
   return (
     <div
@@ -1241,18 +1717,41 @@ function PlanCard({
         </div>
       )}
 
-      <div className="text-sm font-bold">{plan.name}</div>
-      <p className="mt-1 text-xs text-muted-foreground">{plan.desc}</p>
-      <div className="mt-5 flex items-baseline gap-1.5">
-        <span className="text-4xl font-extrabold tracking-tight">{price.toLocaleString()}</span>
-        <span className="text-sm font-medium text-muted-foreground">EGP</span>
+      <div className="flex items-start justify-between gap-2">
+        <div className="text-base font-bold">{plan.name}</div>
+        <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold text-primary">
+          {isAr ? `خصم ${plan.discountPercent}%` : `${plan.discountPercent}% OFF`}
+        </span>
       </div>
-      <span className="text-xs text-muted-foreground">/ {per}</span>
-      <p className="mt-3 text-xs text-muted-foreground">
+      <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{plan.desc}</p>
+
+      <div className="mt-5">
+        <div className="text-sm font-medium text-muted-foreground line-through">
+          {originalPrice.toLocaleString()} {currencyLabel}
+        </div>
+        <div className="mt-0.5 flex items-baseline gap-1.5">
+          <span className="text-4xl font-extrabold tracking-tight text-primary">{price.toLocaleString()}</span>
+          <span className="text-sm font-semibold text-foreground">{currencyLabel}</span>
+          <span className="text-xs text-muted-foreground">/ {per}</span>
+        </div>
+      </div>
+
+      <p className="mt-2 text-[11px] text-muted-foreground">
+        {isAr ? 'السعر لا يشمل ضريبة القيمة المضافة 14%' : 'Price excludes 14% VAT'}
+      </p>
+
+      <Button asChild className="mt-4 w-full" variant={plan.popular ? 'default' : 'outline'} size="lg">
+        <Link href={`/register?plan=${plan.id}&billing=${yearly ? 'yearly' : 'monthly'}`}>
+          {t('landing.plan.subscribe')}
+          <ArrowIcon className="ms-1.5 h-3.5 w-3.5 rtl-flip" />
+        </Link>
+      </Button>
+
+      <p className="mt-4 text-xs font-medium text-muted-foreground">
         {t('landing.plan.quota', { count: plan.quota.toLocaleString() })}
       </p>
 
-      <ul className="mt-6 flex-1 space-y-3 text-sm">
+      <ul className="mt-4 flex-1 space-y-2.5 text-sm">
         {plan.features.map((f) => (
           <li key={f} className="flex gap-2.5">
             <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
@@ -1261,12 +1760,19 @@ function PlanCard({
         ))}
       </ul>
 
-      <Button asChild className="mt-8 w-full" variant={plan.popular ? 'default' : 'outline'} size="lg">
-        <Link href={`/register?plan=${plan.id}&billing=${yearly ? 'yearly' : 'monthly'}`}>
-          {t('landing.plan.subscribe')}
-          <ArrowIcon className="ms-1.5 h-3.5 w-3.5 rtl-flip" />
-        </Link>
-      </Button>
+      <div className="mt-6 border-t border-border/70 pt-4">
+        <div className="mb-2.5 text-xs font-bold text-foreground">
+          {isAr ? 'إضافات اختيارية (سنويًا)' : 'Optional Add-ons (Yearly)'}
+        </div>
+        <ul className="space-y-2 text-xs">
+          {plan.addons.map((addon) => (
+            <li key={addon.label} className="flex items-center justify-between gap-2 text-muted-foreground">
+              <span>{addon.label}</span>
+              <span className="shrink-0 font-semibold text-primary">{addon.price}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -1458,7 +1964,7 @@ function Footer() {
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-violet-600 text-primary-foreground">
               <Sparkles className="h-5 w-5" />
             </div>
-            <span className="text-lg font-bold">ETA SaaS</span>
+            <span className="text-lg font-bold">فوترك | Fawtarak</span>
           </Link>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
             {t('landing.footer.tagline')}
@@ -1478,14 +1984,19 @@ function Footer() {
           <FooterLink href="#faq">{t('landing.nav.faq')}</FooterLink>
           <FooterLink href="/login">{t('common.signIn')}</FooterLink>
           <FooterLink href="/register">{t('common.register')}</FooterLink>
+          <FooterLink href="/privacy">{t('landing.footer.privacy')}</FooterLink>
+          <FooterLink href="/terms">{t('landing.footer.terms')}</FooterLink>
         </FooterCol>
 
         <FooterCol title={t('landing.footer.contact')}>
           <li className="flex items-center gap-2.5 text-sm text-muted-foreground">
-            <Mail className="h-4 w-4 shrink-0 text-primary" /> support@eta-saas.com
+            <Mail className="h-4 w-4 shrink-0 text-primary" /> support@fawtarak.com
           </li>
           <li className="flex items-center gap-2.5 text-sm text-muted-foreground">
-            <Phone className="h-4 w-4 shrink-0 text-primary" /> +20 100 000 0000
+            <Phone className="h-4 w-4 shrink-0 text-primary" />
+            <a href="https://wa.me/201555075083" target="_blank" rel="noreferrer" className="hover:text-primary" dir="ltr">
+              +20 155 507 5083
+            </a>
           </li>
           <li className="flex items-center gap-2.5 text-sm text-muted-foreground">
             <Headphones className="h-4 w-4 shrink-0 text-primary" /> {t('landing.footer.support247')}

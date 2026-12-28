@@ -36,7 +36,7 @@ const schema = z.object({
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional().default(''),
 
   // Payment gateway — Paymob (mock-by-default when keys are empty)
-  PAYMOB_BASE_URL: z.string().default('https://accept.paymob.com/api'),
+  PAYMOB_BASE_URL: z.string().default('https://accept.paymob.com'),
   PAYMOB_CHECKOUT_URL: z.string().default('https://accept.paymob.com/unifiedcheckout/'),
   PAYMOB_API_KEY: z.string().optional().default(''),
   PAYMOB_PUBLIC_KEY: z.string().optional().default(''),
@@ -48,6 +48,18 @@ const schema = z.object({
   PUBLIC_API_URL: z.string().default('http://localhost:4000/api'),
 
   OPENAI_API_KEY: z.string().optional().default(''),
+  ADMIN_EMAILS: z.string().optional().default('admin@gmail.com'),
+
+  // Optional SMTP settings for team invites & notifications
+  SMTP_HOST: z.string().optional().default(''),
+  SMTP_PORT: z.coerce.number().int().default(587),
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  SMTP_USER: z.string().optional().default(''),
+  SMTP_PASS: z.string().optional().default(''),
+  SMTP_FROM: z.string().optional().default(''),
 
   // Optional launch promo applied to every paid plan's price (0–90).
   // Example: LAUNCH_DISCOUNT_PERCENT=10 turns 6,990 yearly into 6,291.

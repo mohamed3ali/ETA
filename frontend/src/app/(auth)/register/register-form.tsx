@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,9 +19,11 @@ import { useT } from '@/lib/i18n';
 
 const schema = z.object({
   companyName: z.string().min(2),
-  taxRegistrationNumber: z.string().min(5),
-  firstName: z.string().min(1),
-  lastName: z.string().min(1),
+  fullName: z.string().min(2),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^(01[0125]\d{8}|\+?\d{10,15})$/, 'يرجى إدخال رقم موبايل صحيح (مثل 01012345678)'),
   email: z.string().email(),
   password: z.string().min(8),
 });
@@ -36,6 +38,7 @@ export function RegisterForm() {
   const t = useT();
   const setSession = useAuthStore((s) => s.setSession);
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -46,7 +49,17 @@ export function RegisterForm() {
   const onSubmit = async (values: FormValues) => {
     setSubmitting(true);
     try {
-      const res = await api.post('/auth/register', values);
+      const parts = values.fullName.trim().split(/\s+/);
+      const firstName = parts[0] || values.fullName.trim();
+      const lastName = parts.slice(1).join(' ');
+      const res = await api.post('/auth/register', {
+        companyName: values.companyName,
+        firstName,
+        lastName,
+        phone: values.phone,
+        email: values.email,
+        password: values.password,
+      });
       const payload = res.data.data;
       setSession({
         tokens: payload.tokens,
@@ -83,21 +96,18 @@ export function RegisterForm() {
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="taxRegistrationNumber">{t('register.taxNumber')}</Label>
-            <Input id="taxRegistrationNumber" {...register('taxRegistrationNumber')} />
-            {errors.taxRegistrationNumber && (
-              <p className="text-xs text-destructive">{t('register.taxRequired')}</p>
+            <Label htmlFor="fullName">الاسم بالكامل</Label>
+            <Input id="fullName" {...register('fullName')} />
+            {errors.fullName && (
+              <p className="text-xs text-destructive">يرجى إدخال الاسم</p>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="firstName">{t('register.firstName')}</Label>
-              <Input id="firstName" {...register('firstName')} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="lastName">{t('register.lastName')}</Label>
-              <Input id="lastName" {...register('lastName')} />
-            </div>
+          <div className="space-y-2">
+            <Label htmlFor="phone">رقم الموبايل</Label>
+            <Input id="phone" type="tel" placeholder="01012345678" {...register('phone')} />
+            {errors.phone && (
+              <p className="text-xs text-destructive">{errors.phone.message}</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="email">{t('login.email')}</Label>
@@ -106,7 +116,22 @@ export function RegisterForm() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">{t('login.password')}</Label>
-            <Input id="password" type="password" {...register('password')} />
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                className="pe-10"
+                {...register('password')}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute inset-y-0 end-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {errors.password && (
               <p className="text-xs text-destructive">{t('register.passwordMin')}</p>
             )}

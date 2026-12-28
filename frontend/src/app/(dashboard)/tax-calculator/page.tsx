@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { useFormatters, useT } from '@/lib/i18n';
+import { SalaryTaxCalculator } from '@/components/tax/salary-tax-calculator';
 
 // Egyptian VAT rates
 const VAT_RATES = [
@@ -424,6 +425,8 @@ export default function TaxCalculatorPage() {
           </div>
         </CardContent>
       </Card>
+
+      <SalaryTaxCalculator />
     </div>
   );
 }

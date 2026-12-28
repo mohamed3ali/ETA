@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { validate } from '../../common/middleware/validate';
 import { asyncHandler } from '../../common/utils/asyncHandler';
 import { requireAuth } from '../auth/auth.middleware';
+import { requireFeature } from '../subscriptions/subscription.middleware';
 import { etaPortalService } from './eta-portal.service';
+import { etaPortalExcelService } from './eta-portal-excel.service';
 import { paginationSchema } from '../../common/utils/pagination';
 
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -24,7 +26,7 @@ const listSchema = paginationSchema.extend({
 });
 
 export const etaPortalRouter = Router();
-etaPortalRouter.use(requireAuth);
+etaPortalRouter.use(requireAuth, requireFeature('etaPortal'));
 
 /**
  * @openapi
@@ -39,6 +41,14 @@ etaPortalRouter.post(
   validate(syncSchema),
   asyncHandler(async (req, res) => {
     const result = await etaPortalService.sync(req.user!.companyId, req.body);
+    res.json({ success: true, data: result });
+  }),
+);
+
+etaPortalRouter.post(
+  '/smart-sync',
+  asyncHandler(async (req, res) => {
+    const result = await etaPortalService.smartSync(req.user!.companyId);
     res.json({ success: true, data: result });
   }),
 );
@@ -94,5 +104,40 @@ etaPortalRouter.get(
     const { from, to } = req.query as { from: string; to: string };
     const data = await etaPortalService.summary(req.user!.companyId, from, to);
     res.json({ success: true, data });
+  }),
+);
+
+etaPortalRouter.get(
+  '/export',
+  validate(
+    z.object({
+      reportType: z.enum(['all', 'sales', 'purchases']).default('all'),
+      from: dateOnly.optional(),
+      to: dateOnly.optional(),
+      negativeCreditNotes: z.coerce.boolean().default(true),
+      ignoreInvalid: z.coerce.boolean().default(false),
+      sortDir: z.enum(['ASC', 'DESC']).default('DESC'),
+      includeItemsSheet: z.coerce.boolean().default(true),
+    }),
+    'query',
+  ),
+  asyncHandler(async (req, res) => {
+    const opts = req.query as any;
+    const buffer = await etaPortalExcelService.generateWorkbook(req.user!.companyId, {
+      reportType: opts.reportType ?? 'all',
+      from: opts.from,
+      to: opts.to,
+      negativeCreditNotes: opts.negativeCreditNotes !== false,
+      ignoreInvalid: Boolean(opts.ignoreInvalid),
+      sortDir: opts.sortDir === 'ASC' ? 'ASC' : 'DESC',
+      includeItemsSheet: opts.includeItemsSheet !== false,
+    });
+    const filename = `fawtarak-eta-${opts.reportType ?? 'all'}-${opts.from ?? 'all'}.xlsx`;
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
   }),
 );

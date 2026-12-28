@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, use } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Loader2, ShieldCheck, AlertTriangle } from 'lucide-react';
@@ -36,12 +36,8 @@ interface InvitePreview {
   } | null;
 }
 
-export default function AcceptInvitePage({
-  params,
-}: {
-  params: Promise<{ token: string }>;
-}) {
-  const { token } = use(params);
+export default function AcceptInvitePage() {
+  const { token } = useParams<{ token: string }>();
   const t = useT();
   const router = useRouter();
   const me = useAuthStore((s) => s.user);

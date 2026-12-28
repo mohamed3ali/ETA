@@ -36,6 +36,9 @@ export class VatPurchaseManual extends BaseEntity {
   @Column({ type: 'decimal', precision: 18, scale: 2, default: 0 })
   grossAmount!: number;
 
+  @Column({ type: 'boolean', default: false })
+  excludedFromVat!: boolean;
+
   @Column({ type: 'text', nullable: true })
   notes?: string | null;
 }

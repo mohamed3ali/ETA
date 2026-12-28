@@ -197,7 +197,7 @@ export default function PublicPayPage({
         )}
 
         <p className="mt-4 text-center text-xs text-muted-foreground">
-          Powered by ETA SaaS · {new Date().getFullYear()}
+          Powered by Fawtarak · {new Date().getFullYear()}
         </p>
       </div>
     </div>

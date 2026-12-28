@@ -9,6 +9,7 @@ export interface CalculatedLine {
   quantity: number;
   unitPrice: number;
   discount: number;
+  taxType: 'T1' | 'T2' | 'T3' | 'T4';
   taxRate: number;
   taxAmount: number;
   lineTotal: number;
@@ -37,6 +38,7 @@ export const calculateInvoiceTotals = (
     quantity: number;
     unitPrice: number;
     discount?: number;
+    taxType?: 'T1' | 'T2' | 'T3' | 'T4';
     taxRate?: number;
   }>,
 ): CalculatedTotals => {
@@ -48,16 +50,18 @@ export const calculateInvoiceTotals = (
     const quantity = Number(it.quantity);
     const unitPrice = Number(it.unitPrice);
     const discount = Number(it.discount ?? 0);
+    const taxType = it.taxType ?? 'T1';
     const taxRate = Number(it.taxRate ?? 14);
 
     const gross = round(quantity * unitPrice);
     const net = round(gross - discount);
     const taxAmount = round((net * taxRate) / 100);
-    const lineTotal = round(net + taxAmount);
+    const isWithholding = taxType === 'T4';
+    const lineTotal = isWithholding ? round(net - taxAmount) : round(net + taxAmount);
 
     subtotal = round(subtotal + gross);
     totalDiscount = round(totalDiscount + discount);
-    totalTax = round(totalTax + taxAmount);
+    totalTax = isWithholding ? round(totalTax - taxAmount) : round(totalTax + taxAmount);
 
     return {
       description: it.description,
@@ -68,6 +72,7 @@ export const calculateInvoiceTotals = (
       quantity,
       unitPrice,
       discount,
+      taxType,
       taxRate,
       taxAmount,
       lineTotal,

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../auth/auth.middleware';
+import { requireFeature } from '../subscriptions/subscription.middleware';
 import { validate } from '../../common/middleware/validate';
 import { asyncHandler } from '../../common/utils/asyncHandler';
 import { vatService } from './vat.service';
@@ -15,7 +16,7 @@ import { vatExcelService } from './vat-excel.service';
 import { vatPdfService } from './vat-pdf.service';
 
 export const vatReturnRouter = Router();
-vatReturnRouter.use(requireAuth);
+vatReturnRouter.use(requireAuth, requireFeature('taxReturns'));
 
 vatReturnRouter.get(
   '/',
@@ -49,6 +50,22 @@ vatReturnRouter.delete(
   '/purchase/:id',
   asyncHandler(async (req, res) => {
     const data = await vatService.deletePurchase(req.user!.companyId, req.params.id);
+    res.json({ success: true, data });
+  }),
+);
+
+vatReturnRouter.patch(
+  '/purchase/:id/toggle-exclude',
+  asyncHandler(async (req, res) => {
+    const data = await vatService.toggleExcludePurchase(req.user!.companyId, req.params.id);
+    res.json({ success: true, data });
+  }),
+);
+
+vatReturnRouter.patch(
+  '/portal-purchase/:id/toggle-exclude',
+  asyncHandler(async (req, res) => {
+    const data = await vatService.toggleExcludePortalPurchase(req.user!.companyId, req.params.id);
     res.json({ success: true, data });
   }),
 );
@@ -102,5 +119,29 @@ vatReturnRouter.get(
       `attachment; filename="vat-return-${year}-${month}.xlsx"`,
     );
     res.send(buf);
+  }),
+);
+
+vatReturnRouter.get(
+  '/export/csv',
+  asyncHandler(async (req, res) => {
+    const year = Number(req.query.year) || new Date().getFullYear();
+    const month = Number(req.query.month) || new Date().getMonth() + 1;
+    const summary = await vatService.getReturn(req.user!.companyId, year, month);
+    const lines = [
+      'Type,Party Name,Tax Registration Number,Date,Net Amount,VAT Amount,Total',
+      `Sales Summary,Total Sales,-,${year}-${String(month).padStart(2, '0')},${summary.summary.salesTotal},${summary.summary.outputVat},${Number(summary.summary.salesTotal) + Number(summary.summary.outputVat)}`,
+      ...(summary.purchases ?? []).map(
+        (p) =>
+          `Purchase,"${(p.supplierName || '').replace(/"/g, '""')}",${p.supplierTaxId || ''},${p.invoiceDate},${p.netAmount},${p.vatAmount},${p.grossAmount}`,
+      ),
+    ];
+    const csv = '\uFEFF' + lines.join('\r\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="vat-return-${year}-${month}.csv"`,
+    );
+    res.send(csv);
   }),
 );

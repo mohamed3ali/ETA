@@ -69,9 +69,10 @@ invoiceRouter.get(
     const invoice = await invoiceService.getById(req.user!.companyId, req.params.id);
     const buf = await invoicePdfService.render(req.user!.companyId, req.params.id);
     res.setHeader('Content-Type', 'application/pdf');
+    const safeNum = String(invoice.invoiceNumber || 'invoice').replace(/[^a-zA-Z0-9._-]/g, '_');
     res.setHeader(
       'Content-Disposition',
-      `inline; filename="invoice-${invoice.invoiceNumber}.pdf"`,
+      `inline; filename="invoice-${safeNum}.pdf"`,
     );
     res.send(buf);
   }),

@@ -109,6 +109,13 @@ export default function Form41Page() {
       ).data.data,
   });
 
+  const suppliersQuery = useQuery({
+    queryKey: ['suppliers-select'],
+    queryFn: async () =>
+      (await api.get<{ data: Array<{ id: string; name: string; taxRegistrationNumber?: string }> }>('/suppliers'))
+        .data.data,
+  });
+
   const { register, handleSubmit, reset, watch, setValue, formState: { errors } } =
     useForm<EntryForm>({
       resolver: zodResolver(entrySchema),
@@ -255,6 +262,24 @@ export default function Form41Page() {
             <Download className="me-2 h-4 w-4" />
             {t('form41.exportPdf')}
           </Button>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              const res = await api.get('/form41/export/csv', {
+                params: { year, quarter },
+                responseType: 'blob',
+              });
+              const url = URL.createObjectURL(res.data);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `form41-${quarter}-${year}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            <Download className="me-2 h-4 w-4" />
+            تصدير CSV للبوابة
+          </Button>
           {status === 'draft' && (
             <Button variant="secondary" onClick={() => markReady.mutate()}>
               {t('form41.markReady')}
@@ -367,6 +392,33 @@ export default function Form41Page() {
             <DialogTitle>{editing ? t('form41.editEntry') : t('form41.addEntry')}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit((v) => save.mutate(v))} className="space-y-4">
+            {(suppliersQuery.data ?? []).length > 0 && (
+              <div>
+                <Label>اختيار مورد مسجل (اختياري)</Label>
+                <Select
+                  onValueChange={(id) => {
+                    const s = suppliersQuery.data?.find((x) => x.id === id);
+                    if (s) {
+                      setValue('payeeName', s.name);
+                      if (s.taxRegistrationNumber) {
+                        setValue('payeeId', s.taxRegistrationNumber);
+                      }
+                    }
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="اختر من قائمة الموردين لتعبئة البيانات تلقائيًا" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(suppliersQuery.data ?? []).map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name} {s.taxRegistrationNumber ? `(${s.taxRegistrationNumber})` : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div>
               <Label>{t('form41.col.payee')}</Label>
               <Input {...register('payeeName')} />

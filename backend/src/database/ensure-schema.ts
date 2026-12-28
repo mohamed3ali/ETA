@@ -12,6 +12,39 @@ export async function ensureSchemaPatches(ds: DataSource): Promise<void> {
   await ensureCompanyInvites(ds);
   await relaxUsersEmailUniqueness(ds);
   await ensureProductKindColumn(ds);
+  await ensureTaxEnhancementColumns(ds);
+}
+
+async function ensureColumn(
+  ds: DataSource,
+  table: string,
+  column: string,
+  definition: string,
+): Promise<void> {
+  const exists = await ds.query<Array<{ n: number }>>(
+    `SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE()
+       AND TABLE_NAME = ?
+       AND COLUMN_NAME = ?`,
+    [table, column],
+  );
+  if (Number(exists[0]?.n ?? 0) > 0) return;
+  logger.info(`Adding ${table}.${column} column (DB_SYNCHRONIZE=false)`);
+  await ds.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
+}
+
+async function ensureTaxEnhancementColumns(ds: DataSource): Promise<void> {
+  await ensureColumn(ds, 'companies', 'operatingMode', "varchar(20) NOT NULL DEFAULT 'eta'");
+  await ensureColumn(ds, 'companies', 'taxpayerActivityCode', "varchar(20) NOT NULL DEFAULT '4711'");
+  await ensureColumn(ds, 'companies', 'governate', 'varchar(100) NULL');
+  await ensureColumn(ds, 'companies', 'regionCity', 'varchar(100) NULL');
+  await ensureColumn(ds, 'invoice_items', 'taxType', "varchar(10) NOT NULL DEFAULT 'T1'");
+  await ensureColumn(ds, 'invoice_items', 'taxSubType', 'varchar(10) NULL');
+  await ensureColumn(ds, 'invoices', 'exchangeRate', 'decimal(12,4) NOT NULL DEFAULT 1');
+  await ensureColumn(ds, 'vat_returns', 'carriedForwardCredit', 'decimal(18,2) NOT NULL DEFAULT 0');
+  await ensureColumn(ds, 'vat_returns', 'creditBalance', 'decimal(18,2) NOT NULL DEFAULT 0');
+  await ensureColumn(ds, 'vat_purchases_manual', 'excludedFromVat', 'tinyint(1) NOT NULL DEFAULT 0');
+  await ensureColumn(ds, 'eta_portal_documents', 'excludedFromVat', 'tinyint(1) NOT NULL DEFAULT 0');
 }
 
 async function ensureProductKindColumn(ds: DataSource): Promise<void> {

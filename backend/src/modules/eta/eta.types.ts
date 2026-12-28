@@ -58,7 +58,7 @@ export interface EtaInvoiceLine {
   totalTaxableFees?: number;
   netTotal: number;
   itemsDiscount?: number;
-  unitValue: { currencySold: string; amountEGP: number };
+  unitValue: EtaAmount;
   discount: { rate: number; amount: number };
   taxableItems: EtaTaxableItem[];
 }
@@ -94,6 +94,7 @@ export interface EtaDocument {
   totalAmount: number;
   extraDiscountAmount: number;
   totalItemsDiscountAmount: number;
+  references?: string[];
   signatures?: EtaSignature[];
 }
 

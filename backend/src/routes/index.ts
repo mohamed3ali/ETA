@@ -9,7 +9,6 @@ import { etaPortalRouter } from '../modules/eta/eta-portal.controller';
 import { dashboardRouter } from '../modules/dashboard/dashboard.controller';
 import { companyRouter } from '../modules/companies/company.controller';
 import { branchRouter } from '../modules/branches/branch.controller';
-import { aiRouter } from '../modules/ai/ai.controller';
 import { recurringInvoiceRouter } from '../modules/recurring/recurring-invoice.controller';
 import { notificationRouter } from '../modules/notifications/notification.controller';
 import { paymentLinkRouter } from '../modules/payment-links/payment-link.controller';
@@ -21,6 +20,10 @@ import { taxCalendarRouter } from '../modules/tax/tax-calendar.controller';
 import { subscriptionRouter } from '../modules/subscriptions/subscription.controller';
 import { publicSubscriptionRouter } from '../modules/subscriptions/public-subscription.controller';
 import { teamRouter, publicInviteRouter } from '../modules/team/team.controller';
+import { bulkImportRouter } from '../modules/bulk-imports/bulk-import.controller';
+import { posRouter } from '../modules/pos/pos.controller';
+import { firmRouter } from '../modules/firm/firm.controller';
+import { supplierRouter } from '../modules/suppliers/supplier.controller';
 
 export const apiRouter = Router();
 
@@ -52,5 +55,8 @@ apiRouter.use('/form41', form41Router);
 apiRouter.use('/tax-calendar', taxCalendarRouter);
 apiRouter.use('/eta', etaRouter);
 apiRouter.use('/eta-portal', etaPortalRouter);
+apiRouter.use('/bulk-imports', bulkImportRouter);
+apiRouter.use('/pos-devices', posRouter);
+apiRouter.use('/firm', firmRouter);
+apiRouter.use('/suppliers', supplierRouter);
 apiRouter.use('/dashboard', dashboardRouter);
-apiRouter.use('/ai', aiRouter);
