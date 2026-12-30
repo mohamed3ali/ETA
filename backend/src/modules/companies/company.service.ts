@@ -92,7 +92,7 @@ export const companyService = {
         etaEnvironment: hasEta
           ? (input.etaEnvironment ?? env.ETA_ENVIRONMENT)
           : env.ETA_ENVIRONMENT,
-        operatingMode: input.operatingMode ?? (hasEta ? 'eta' : 'standalone'),
+        operatingMode: input.operatingMode ?? 'eta',
       });
       await manager.getRepository(Company).save(company);
 

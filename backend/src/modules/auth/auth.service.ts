@@ -124,7 +124,7 @@ export const authService = {
         status: CompanyStatus.TRIAL,
         defaultCurrency: 'EGP',
         etaEnvironment: env.ETA_ENVIRONMENT,
-        operatingMode: providedTaxId ? 'eta' : 'standalone',
+        operatingMode: 'eta',
       });
       await manager.getRepository(Company).save(company);
 
