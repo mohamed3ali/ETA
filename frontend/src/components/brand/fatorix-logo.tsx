@@ -12,23 +12,21 @@ export function FatorixMark({ className = 'h-8 w-8' }: { className?: string }) {
       className={cn('shrink-0', className)}
     >
       <defs>
-        <linearGradient id="fatorixGradMark" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#2563EB" />
-          <stop offset="55%" stopColor="#4F46E5" />
-          <stop offset="100%" stopColor="#7C3AED" />
+        <linearGradient id="fawtarakGradMark" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1E3A8A" />
+          <stop offset="55%" stopColor="#2563EB" />
+          <stop offset="100%" stopColor="#0EA5E9" />
         </linearGradient>
       </defs>
-      <rect width="64" height="64" rx="16" fill="url(#fatorixGradMark)" />
-      <path d="M18 18H40V25H26V30H37V36.5H26V46H18V18Z" fill="white" />
+      <rect width="64" height="64" rx="16" fill="url(#fawtarakGradMark)" />
+      <path d="M18 17H42V24H26V29.5H38V36H26V47H18V17Z" fill="white" />
+      <circle cx="44" cy="43" r="10" fill="#10B981" />
       <path
-        d="M36 33L46 46M46 33L36 46"
-        stroke="#A5F3FC"
-        strokeWidth="4.2"
+        d="M39.5 43.2L42.5 46.2L48.5 40.2"
+        stroke="white"
+        strokeWidth="2.8"
         strokeLinecap="round"
-      />
-      <path
-        d="M47 13L48.6 16.4L52 18L48.6 19.6L47 23L45.4 19.6L42 18L45.4 16.4L47 13Z"
-        fill="#FDE68A"
+        strokeLinejoin="round"
       />
     </svg>
   );

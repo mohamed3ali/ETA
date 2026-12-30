@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="fawtarakGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E3A8A"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#fawtarakGrad)"/>
+  <!-- Stylized F for Fawtarak -->
+  <path d="M18 17H42V24H26V29.5H38V36H26V47H18V17Z" fill="white"/>
+  <!-- Verified Invoice Checkmark -->
+  <circle cx="44" cy="43" r="10" fill="#10B981"/>
+  <path d="M39.5 43.2L42.5 46.2L48.5 40.2" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

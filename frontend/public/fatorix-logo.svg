@@ -1,15 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="fatorixGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#2563EB"/>
-      <stop offset="55%" stop-color="#4F46E5"/>
-      <stop offset="100%" stop-color="#7C3AED"/>
+    <linearGradient id="fawtarakGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E3A8A"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="url(#fatorixGrad)"/>
-  <!-- Stylized F + X -->
-  <path d="M18 18H40V25H26V30H37V36.5H26V46H18V18Z" fill="white"/>
-  <path d="M36 33L46 46M46 33L36 46" stroke="#A5F3FC" stroke-width="4.2" stroke-linecap="round"/>
-  <!-- AI Spark -->
-  <path d="M47 13L48.6 16.4L52 18L48.6 19.6L47 23L45.4 19.6L42 18L45.4 16.4L47 13Z" fill="#FDE68A"/>
+  <rect width="64" height="64" rx="16" fill="url(#fawtarakGrad)"/>
+  <path d="M18 17H42V24H26V29.5H38V36H26V47H18V17Z" fill="white"/>
+  <circle cx="44" cy="43" r="10" fill="#10B981"/>
+  <path d="M39.5 43.2L42.5 46.2L48.5 40.2" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
