@@ -12,12 +12,15 @@ export interface CalculatedLine {
   taxType: 'T1' | 'T2' | 'T3' | 'T4';
   taxRate: number;
   taxAmount: number;
+  withholdingRate: number;
+  withholdingAmount: number;
   lineTotal: number;
 }
 
 export interface CalculatedTotals {
   subtotal: number;
   totalDiscount: number;
+  extraDiscount: number;
   totalTax: number;
   total: number;
   lines: CalculatedLine[];
@@ -40,11 +43,15 @@ export const calculateInvoiceTotals = (
     discount?: number;
     taxType?: 'T1' | 'T2' | 'T3' | 'T4';
     taxRate?: number;
+    withholdingRate?: number;
   }>,
+  extraDiscountInput = 0,
 ): CalculatedTotals => {
   let subtotal = 0;
   let totalDiscount = 0;
   let totalTax = 0;
+  let totalWithholding = 0;
+  const extraDiscount = round(Math.max(0, Number(extraDiscountInput || 0)));
 
   const lines: CalculatedLine[] = items.map((it) => {
     const quantity = Number(it.quantity);
@@ -52,16 +59,21 @@ export const calculateInvoiceTotals = (
     const discount = Number(it.discount ?? 0);
     const taxType = it.taxType ?? 'T1';
     const taxRate = Number(it.taxRate ?? 14);
+    const withholdingRate = taxType === 'T4' ? 0 : Number(it.withholdingRate ?? 0);
 
     const gross = round(quantity * unitPrice);
     const net = round(gross - discount);
     const taxAmount = round((net * taxRate) / 100);
-    const isWithholding = taxType === 'T4';
-    const lineTotal = isWithholding ? round(net - taxAmount) : round(net + taxAmount);
+    const isWithholdingOnly = taxType === 'T4';
+    const withholdingAmount = isWithholdingOnly ? 0 : round((net * withholdingRate) / 100);
+    const lineTotal = isWithholdingOnly
+      ? round(net - taxAmount)
+      : round(net + taxAmount - withholdingAmount);
 
     subtotal = round(subtotal + gross);
     totalDiscount = round(totalDiscount + discount);
-    totalTax = isWithholding ? round(totalTax - taxAmount) : round(totalTax + taxAmount);
+    totalTax = isWithholdingOnly ? round(totalTax - taxAmount) : round(totalTax + taxAmount);
+    totalWithholding = round(totalWithholding + withholdingAmount);
 
     return {
       description: it.description,
@@ -75,12 +87,14 @@ export const calculateInvoiceTotals = (
       taxType,
       taxRate,
       taxAmount,
+      withholdingRate,
+      withholdingAmount,
       lineTotal,
     };
   });
 
-  const total = round(subtotal - totalDiscount + totalTax);
-  return { subtotal, totalDiscount, totalTax, total, lines };
+  const total = round(Math.max(0, subtotal - totalDiscount + totalTax - totalWithholding - extraDiscount));
+  return { subtotal, totalDiscount, extraDiscount, totalTax, total, lines };
 };
 
 export const buildInvoiceItemEntities = (

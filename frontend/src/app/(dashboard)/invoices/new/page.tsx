@@ -31,6 +31,7 @@ interface Item {
   taxRate: number;
   taxType?: 'T1' | 'T2' | 'T3' | 'T4';
   taxSubType?: string;
+  withholdingRate?: number;
   etaItemCode?: string;
   unitType?: string;
 }
@@ -62,6 +63,7 @@ const blankItem: Item = {
   taxRate: 14,
   taxType: 'T1',
   taxSubType: 'V009',
+  withholdingRate: 0,
 };
 
 export default function NewInvoicePage() {
@@ -69,9 +71,10 @@ export default function NewInvoicePage() {
   const searchParams = useSearchParams();
   const t = useT();
   const { formatCurrency } = useFormatters();
-  const docType =
-    searchParams.get('type') === 'r' ? 'r' : ('i' as 'i' | 'r');
-  const isReceipt = docType === 'r';
+  const isReceipt = searchParams.get('type') === 'r';
+  const [docType, setDocType] = useState<'i' | 'c' | 'd' | 'r'>(isReceipt ? 'r' : 'i');
+  const [referencedEtaUuid, setReferencedEtaUuid] = useState('');
+  const [extraDiscount, setExtraDiscount] = useState<number>(0);
   const [customerId, setCustomerId] = useState<string>('');
   const [branchId, setBranchId] = useState<string>('');
   const [issueDate, setIssueDate] = useState(dayjs().format('YYYY-MM-DD'));
@@ -97,26 +100,42 @@ export default function NewInvoicePage() {
     queryKey: ['branches-options'],
     queryFn: async () => (await api.get<{ data: Branch[] }>('/branches')).data.data,
   });
+  const recentInvoices = useQuery({
+    queryKey: ['invoices-for-ref'],
+    enabled: docType === 'c' || docType === 'd',
+    queryFn: async () =>
+      (await api.get('/invoices', { params: { limit: 50 } })).data.items as Array<{
+        id: string;
+        invoiceNumber: string;
+        etaUuid?: string;
+      }>,
+  });
 
   const totals = useMemo(() => {
     let subtotal = 0;
     let totalDiscount = 0;
     let totalTax = 0;
+    let totalWithholding = 0;
     items.forEach((it) => {
       const gross = Number(it.quantity) * Number(it.unitPrice);
       const net = gross - Number(it.discount || 0);
       const tax = (net * Number(it.taxRate || 0)) / 100;
+      const wht = it.taxType === 'T4' ? 0 : (net * Number(it.withholdingRate || 0)) / 100;
       subtotal += gross;
       totalDiscount += Number(it.discount || 0);
       totalTax += it.taxType === 'T4' ? -tax : tax;
+      totalWithholding += wht;
     });
+    const extraDisc = Math.max(0, Number(extraDiscount || 0));
     return {
       subtotal,
       totalDiscount,
       totalTax,
-      total: subtotal - totalDiscount + totalTax,
+      totalWithholding,
+      extraDisc,
+      total: Math.max(0, subtotal - totalDiscount + totalTax - totalWithholding - extraDisc),
     };
-  }, [items]);
+  }, [items, extraDiscount]);
 
   const setItem = (i: number, patch: Partial<Item>) =>
     setItems((arr) => arr.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
@@ -144,6 +163,11 @@ export default function NewInvoicePage() {
         dueDate: isReceipt ? undefined : dueDate || undefined,
         currency,
         exchangeRate: currency === 'EGP' ? 1 : Number(exchangeRate || 1),
+        extraDiscount: Math.max(0, Number(extraDiscount || 0)),
+        referencedEtaUuid:
+          docType === 'c' || docType === 'd'
+            ? referencedEtaUuid.trim() || undefined
+            : undefined,
         notes: notes || undefined,
         items: items.map((it) => ({
           productId: it.productId,
@@ -154,6 +178,7 @@ export default function NewInvoicePage() {
           taxRate: Number(it.taxRate || 0),
           taxType: it.taxType ?? 'T1',
           taxSubType: it.taxSubType,
+          withholdingRate: it.taxType === 'T4' ? 0 : Number(it.withholdingRate || 0),
           unitType: it.unitType ?? 'EA',
           etaItemCode: it.etaItemCode,
         })),
@@ -273,6 +298,25 @@ export default function NewInvoicePage() {
                     onChange={(e) => setItem(idx, { taxRate: Number(e.target.value) })}
                   />
                 </div>
+                {it.taxType !== 'T4' && (
+                  <div className="md:col-span-2">
+                    <Label className="text-xs">خصم من المنبع T4 %</Label>
+                    <Select
+                      value={String(it.withholdingRate ?? 0)}
+                      onValueChange={(v) => setItem(idx, { withholdingRate: Number(v) })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="0">بدون (0%)</SelectItem>
+                        <SelectItem value="1">توريدات / مقاولات (1%)</SelectItem>
+                        <SelectItem value="3">خدمات (3%)</SelectItem>
+                        <SelectItem value="5">أتعاب مهنية (5%)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 <div className="flex items-end md:col-span-1">
                   <Button
                     variant="ghost"
@@ -380,9 +424,71 @@ export default function NewInvoicePage() {
                 </div>
               )}
             </div>
+            {!isReceipt && (
+              <div className="space-y-2">
+                <Label>نوع المستند</Label>
+                <Select
+                  value={docType}
+                  onValueChange={(v) => setDocType(v as 'i' | 'c' | 'd')}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="i">فاتورة ضريبية (I)</SelectItem>
+                    <SelectItem value="c">إشعار دائن (C)</SelectItem>
+                    <SelectItem value="d">إشعار مدين (D)</SelectItem>
+                  </SelectContent>
+                </Select>
+                {(docType === 'c' || docType === 'd') && (
+                  <div className="space-y-1.5 rounded-md border border-amber-500/30 bg-amber-500/5 p-2.5">
+                    <Label className="text-xs font-semibold">
+                      UUID الفاتورة الأصلية (مرجع الضرائب)
+                    </Label>
+                    {(recentInvoices.data?.filter((x) => x.etaUuid).length ?? 0) > 0 && (
+                      <Select
+                        value=""
+                        onValueChange={(uuid) => setReferencedEtaUuid(uuid)}
+                      >
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue placeholder="اختر فاتورة مرسلة..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {recentInvoices.data
+                            ?.filter((x) => x.etaUuid)
+                            .map((inv) => (
+                              <SelectItem key={inv.id} value={inv.etaUuid!}>
+                                #{inv.invoiceNumber} — {inv.etaUuid!.slice(0, 14)}...
+                              </SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                    <Input
+                      className="h-8 font-mono text-xs"
+                      placeholder="الصق UUID الفاتورة الأصلية"
+                      value={referencedEtaUuid}
+                      onChange={(e) => setReferencedEtaUuid(e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
             <div>
               <Label>{t('newInvoice.notes')}</Label>
               <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
+            </div>
+
+            <div>
+              <Label className="text-xs">الخصم الإجمالي على الفاتورة</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={extraDiscount}
+                onChange={(e) => setExtraDiscount(Number(e.target.value))}
+              />
             </div>
 
             <div className="space-y-1 rounded-md border bg-muted/40 p-3 text-sm">
@@ -398,6 +504,18 @@ export default function NewInvoicePage() {
                 <span className="text-muted-foreground">{t('newInvoice.totalVat')}</span>
                 <span>{formatCurrency(totals.totalTax)}</span>
               </div>
+              {totals.totalWithholding > 0 && (
+                <div className="flex justify-between text-amber-600">
+                  <span>خصم من المنبع (T4)</span>
+                  <span>-{formatCurrency(totals.totalWithholding)}</span>
+                </div>
+              )}
+              {totals.extraDisc > 0 && (
+                <div className="flex justify-between text-muted-foreground">
+                  <span>الخصم الإجمالي</span>
+                  <span>-{formatCurrency(totals.extraDisc)}</span>
+                </div>
+              )}
               <div className="mt-2 flex justify-between border-t pt-2 font-semibold">
                 <span>{t('newInvoice.total')}</span>
                 <span>{formatCurrency(totals.total)}</span>
@@ -409,8 +527,10 @@ export default function NewInvoicePage() {
               disabled={!customerId || items.length === 0 || create.isPending}
               onClick={() => create.mutate()}
             >
-              {create.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
-              {isReceipt ? t('newReceipt.saveDraft') : t('newInvoice.saveDraft')}
+              {create.isPending ? (
+                <Loader2 className="me-2 h-4 w-4 animate-spin" />
+              ) : null}
+              <span>{isReceipt ? t('newReceipt.saveDraft') : t('newInvoice.saveDraft')}</span>
             </Button>
           </CardContent>
         </Card>

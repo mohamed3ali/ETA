@@ -9,7 +9,8 @@ import {
 } from './invoice.dto';
 import { validate } from '../../common/middleware/validate';
 import { asyncHandler } from '../../common/utils/asyncHandler';
-import { requireAuth } from '../auth/auth.middleware';
+import { requireAuth, requireRoles } from '../auth/auth.middleware';
+import { UserRole } from '../users/user-role';
 import { invoicePdfService } from './invoice-pdf.service';
 import { invoiceExcelService } from './invoice-excel.service';
 import { enqueueInvoiceSubmission } from '../../queues/invoice.queue';
@@ -116,6 +117,7 @@ invoiceRouter.patch(
 
 invoiceRouter.post(
   '/:id/status',
+  requireRoles(UserRole.OWNER, UserRole.ADMIN, UserRole.ACCOUNTANT),
   validate(changeStatusSchema),
   asyncHandler(async (req, res) => {
     const data = await invoiceService.changeStatus(
@@ -138,6 +140,7 @@ invoiceRouter.post(
  */
 invoiceRouter.post(
   '/:id/submit',
+  requireRoles(UserRole.OWNER, UserRole.ADMIN, UserRole.ACCOUNTANT),
   requireActiveSubscription,
   asyncHandler(async (req, res) => {
     const inv = await invoiceService.getById(req.user!.companyId, req.params.id);
@@ -194,6 +197,7 @@ invoiceRouter.get(
  */
 invoiceRouter.post(
   '/:id/submit-signed',
+  requireRoles(UserRole.OWNER, UserRole.ADMIN, UserRole.ACCOUNTANT),
   requireActiveSubscription,
   validate(submitSignedSchema),
   asyncHandler(async (req, res) => {
@@ -226,8 +230,9 @@ invoiceRouter.post(
 
 invoiceRouter.delete(
   '/:id',
+  requireRoles(UserRole.OWNER, UserRole.ADMIN),
   asyncHandler(async (req, res) => {
-    const data = await invoiceService.remove(req.user!.companyId, req.params.id);
+    const data = await invoiceService.remove(req.user!.companyId, req.params.id, req.user!.sub);
     res.json({ success: true, data });
   }),
 );

@@ -40,17 +40,17 @@ const C = {
 
 const HAS_ARABIC_LETTERS = /[\u0621-\u064A\u0671-\u06D5\u0750-\u077F\u08A0-\u08FF]/;
 const HAS_AR_DIGITS = /[\u0660-\u0669]/;
-/** Left-to-right isolate for Western numbers/dates embedded in Arabic strings. */
-const LRI = '\u2066';
-const PDI = '\u2069';
-const ltr = (s: string): string => `${LRI}${s}${PDI}`;
+const AR_DIACRITICS = /[\u064B-\u065F\u0670]/g;
+const ltr = (s: string): string => s;
 
 /**
- * Apply Arabic joining forms only. PDF viewers run the Unicode bidi algorithm
- * on the shaped logical-order string — do not pre-reorder (that double-flips text).
+ * Apply Arabic joining forms only (stripping diacritics to avoid fontkit
+ * null-anchor crashes and avoiding invisible Unicode isolates that render as boxes).
  */
-const ar = (text: string): string =>
-  HAS_ARABIC_LETTERS.test(text) ? shapeArabicText(text) : text;
+const ar = (text: string): string => {
+  const clean = text.replace(AR_DIACRITICS, '');
+  return HAS_ARABIC_LETTERS.test(clean) ? shapeArabicText(clean) : clean;
+};
 
 /** Format a number as "2,162.00" — Western digits for reliable PDF rendering. */
 const fmtNum = (n: number | string): string => {
@@ -581,7 +581,7 @@ const drawTotals = (ctx: RenderCtx, invoice: Invoice) => {
     { label: 'إجمالي الخصم (ج.م)', value: Number(invoice.totalDiscount) },
     { label: 'إجمالي خصم الصنف (ج.م)', value: 0 },
     { label: 'ضريبة القيمة المضافة (ج.م)', value: Number(invoice.totalTax) },
-    { label: 'خصم الفاتورة الاضافي (ج.م)', value: 0 },
+    { label: 'خصم الفاتورة الاضافي (ج.م)', value: Number(invoice.extraDiscount ?? 0) },
     { label: 'إجمالي المبلغ (ج.م)', value: Number(invoice.total), bold: true, highlight: true },
   ];
 

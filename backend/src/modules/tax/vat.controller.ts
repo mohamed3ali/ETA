@@ -1,5 +1,7 @@
 import { Router } from 'express';
-import { requireAuth } from '../auth/auth.middleware';
+import { requireAuth, requireRoles } from '../auth/auth.middleware';
+import { UserRole } from '../users/user-role';
+import { auditService } from '../audit/audit.service';
 import { requireFeature } from '../subscriptions/subscription.middleware';
 import { validate } from '../../common/middleware/validate';
 import { asyncHandler } from '../../common/utils/asyncHandler';
@@ -48,6 +50,7 @@ vatReturnRouter.put(
 
 vatReturnRouter.delete(
   '/purchase/:id',
+  requireRoles(UserRole.OWNER, UserRole.ADMIN, UserRole.ACCOUNTANT),
   asyncHandler(async (req, res) => {
     const data = await vatService.deletePurchase(req.user!.companyId, req.params.id);
     res.json({ success: true, data });
@@ -72,20 +75,36 @@ vatReturnRouter.patch(
 
 vatReturnRouter.post(
   '/mark-filed',
+  requireRoles(UserRole.OWNER, UserRole.ADMIN, UserRole.ACCOUNTANT),
   validate(markVatFiledSchema),
   asyncHandler(async (req, res) => {
     const { year, month } = req.body;
     const data = await vatService.markFiled(req.user!.companyId, year, month);
+    void auditService.record({
+      companyId: req.user!.companyId,
+      userId: req.user!.sub,
+      action: 'vat_return.filed',
+      resource: 'vat_return',
+      meta: { year, month },
+    });
     res.json({ success: true, data });
   }),
 );
 
 vatReturnRouter.patch(
   '/status',
+  requireRoles(UserRole.OWNER, UserRole.ADMIN, UserRole.ACCOUNTANT),
   validate(updateVatStatusSchema),
   asyncHandler(async (req, res) => {
     const { year, month, status } = req.body;
     const data = await vatService.updateStatus(req.user!.companyId, year, month, status);
+    void auditService.record({
+      companyId: req.user!.companyId,
+      userId: req.user!.sub,
+      action: 'vat_return.status_changed',
+      resource: 'vat_return',
+      meta: { year, month, status },
+    });
     res.json({ success: true, data });
   }),
 );

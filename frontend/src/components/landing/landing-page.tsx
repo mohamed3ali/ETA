@@ -1281,7 +1281,7 @@ function ToolMock({ icon: Icon, tag }: { icon: typeof Receipt; tag: string }) {
       <div className="overflow-hidden rounded-2xl border border-border bg-background shadow-2xl ring-1 ring-black/5">
         <div className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
           <span className="font-mono font-medium">{tag}</span>
-          <span className="rounded bg-primary/10 px-2 py-0.5 font-semibold text-primary">Fatorix</span>
+          <span className="rounded bg-primary/10 px-2 py-0.5 font-semibold text-primary">Fawtarak</span>
         </div>
         <div className="space-y-3 p-5">
           <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">

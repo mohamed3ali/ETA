@@ -38,6 +38,12 @@ export class InvoiceItem extends BaseEntity {
   @Column({ type: 'decimal', precision: 18, scale: 4, default: 0 })
   taxAmount!: number;
 
+  @Column({ type: 'decimal', precision: 6, scale: 2, default: 0 })
+  withholdingRate!: number; // T4 % (e.g. 1, 3, 5)
+
+  @Column({ type: 'decimal', precision: 18, scale: 4, default: 0 })
+  withholdingAmount!: number;
+
   @Column({ type: 'decimal', precision: 18, scale: 4, default: 0 })
   lineTotal!: number; // net + tax
 

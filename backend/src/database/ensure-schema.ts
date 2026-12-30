@@ -40,7 +40,10 @@ async function ensureTaxEnhancementColumns(ds: DataSource): Promise<void> {
   await ensureColumn(ds, 'companies', 'regionCity', 'varchar(100) NULL');
   await ensureColumn(ds, 'invoice_items', 'taxType', "varchar(10) NOT NULL DEFAULT 'T1'");
   await ensureColumn(ds, 'invoice_items', 'taxSubType', 'varchar(10) NULL');
+  await ensureColumn(ds, 'invoice_items', 'withholdingRate', 'decimal(6,2) NOT NULL DEFAULT 0');
+  await ensureColumn(ds, 'invoice_items', 'withholdingAmount', 'decimal(18,4) NOT NULL DEFAULT 0');
   await ensureColumn(ds, 'invoices', 'exchangeRate', 'decimal(12,4) NOT NULL DEFAULT 1');
+  await ensureColumn(ds, 'invoices', 'extraDiscount', 'decimal(18,4) NOT NULL DEFAULT 0');
   await ensureColumn(ds, 'vat_returns', 'carriedForwardCredit', 'decimal(18,2) NOT NULL DEFAULT 0');
   await ensureColumn(ds, 'vat_returns', 'creditBalance', 'decimal(18,2) NOT NULL DEFAULT 0');
   await ensureColumn(ds, 'vat_purchases_manual', 'excludedFromVat', 'tinyint(1) NOT NULL DEFAULT 0');

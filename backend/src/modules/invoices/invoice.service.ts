@@ -11,6 +11,7 @@ import { buildPage } from '../../common/utils/pagination';
 import { calculateInvoiceTotals } from './invoice-calculator';
 import { generateInvoiceNumber } from './invoice-numbering';
 import { quotaService } from '../subscriptions/quota.service';
+import { auditService } from '../audit/audit.service';
 
 const invRepo = () => AppDataSource.getRepository(Invoice);
 
@@ -96,7 +97,7 @@ export const invoiceService = {
         return it;
       });
 
-      const totals = calculateInvoiceTotals(enriched);
+      const totals = calculateInvoiceTotals(enriched, input.extraDiscount ?? 0);
 
       const invoiceNumber = await generateInvoiceNumber(
         manager,
@@ -123,8 +124,10 @@ export const invoiceService = {
         notes: input.notes,
         subtotal: totals.subtotal,
         totalDiscount: totals.totalDiscount,
+        extraDiscount: totals.extraDiscount,
         totalTax: totals.totalTax,
         total: totals.total,
+        etaInternalId: input.referencedEtaUuid?.trim() || undefined,
       });
       await manager.getRepository(Invoice).save(invoice);
 
@@ -143,6 +146,8 @@ export const invoiceService = {
           taxType: enriched[idx]?.taxType ?? 'T1',
           taxSubType: enriched[idx]?.taxSubType ?? null,
           taxAmount: l.taxAmount,
+          withholdingRate: l.withholdingRate,
+          withholdingAmount: l.withholdingAmount,
           lineTotal: l.lineTotal,
         }),
       );
@@ -158,6 +163,15 @@ export const invoiceService = {
       );
 
       await quotaService.incrementInvoiceUsage(companyId, manager);
+
+      void auditService.record({
+        companyId,
+        userId,
+        action: 'invoice.created',
+        resource: 'invoice',
+        resourceId: invoice.id,
+        meta: { invoiceNumber: invoice.invoiceNumber, total: invoice.total, type: invoice.type },
+      });
 
       const saved = await manager.getRepository(Invoice).findOneOrFail({
         where: { id: invoice.id },
@@ -180,7 +194,10 @@ export const invoiceService = {
 
       if (input.items) {
         await manager.getRepository(InvoiceItem).delete({ invoiceId: inv.id });
-        const totals = calculateInvoiceTotals(input.items);
+        const totals = calculateInvoiceTotals(
+          input.items,
+          input.extraDiscount ?? Number(inv.extraDiscount ?? 0),
+        );
         const items = totals.lines.map((l, idx) =>
           manager.getRepository(InvoiceItem).create({
             invoiceId: inv.id,
@@ -196,6 +213,8 @@ export const invoiceService = {
             taxType: input.items?.[idx]?.taxType ?? 'T1',
             taxSubType: input.items?.[idx]?.taxSubType ?? null,
             taxAmount: l.taxAmount,
+            withholdingRate: l.withholdingRate,
+            withholdingAmount: l.withholdingAmount,
             lineTotal: l.lineTotal,
           }),
         );
@@ -203,8 +222,13 @@ export const invoiceService = {
 
         inv.subtotal = totals.subtotal;
         inv.totalDiscount = totals.totalDiscount;
+        inv.extraDiscount = totals.extraDiscount;
         inv.totalTax = totals.totalTax;
         inv.total = totals.total;
+      }
+
+      if (input.referencedEtaUuid !== undefined) {
+        inv.etaInternalId = input.referencedEtaUuid?.trim() || undefined;
       }
 
       if (input.customerId) inv.customerId = input.customerId;
@@ -224,6 +248,15 @@ export const invoiceService = {
           action: InvoiceLogAction.UPDATED,
         }),
       );
+
+      void auditService.record({
+        companyId,
+        userId,
+        action: 'invoice.updated',
+        resource: 'invoice',
+        resourceId: inv.id,
+        meta: { invoiceNumber: inv.invoiceNumber, total: inv.total },
+      });
 
       return manager.getRepository(Invoice).findOneOrFail({
         where: { id: inv.id },
@@ -252,16 +285,32 @@ export const invoiceService = {
         meta: { from: prev, to: status },
       }),
     );
+    void auditService.record({
+      companyId,
+      userId,
+      action: 'invoice.status_changed',
+      resource: 'invoice',
+      resourceId: inv.id,
+      meta: { invoiceNumber: inv.invoiceNumber, from: prev, to: status },
+    });
     return inv;
   },
 
-  async remove(companyId: string, id: string) {
+  async remove(companyId: string, id: string, userId?: string) {
     const inv = await invRepo().findOne({ where: { id, companyId } });
     if (!inv) throw HttpError.notFound('Invoice not found');
     if (inv.status !== InvoiceStatus.DRAFT) {
       throw HttpError.badRequest('Only draft invoices can be deleted');
     }
     await invRepo().softRemove(inv);
+    void auditService.record({
+      companyId,
+      userId,
+      action: 'invoice.deleted',
+      resource: 'invoice',
+      resourceId: id,
+      meta: { invoiceNumber: inv.invoiceNumber },
+    });
     return { id };
   },
 };

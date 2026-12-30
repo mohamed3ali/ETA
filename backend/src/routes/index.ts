@@ -24,6 +24,7 @@ import { bulkImportRouter } from '../modules/bulk-imports/bulk-import.controller
 import { posRouter } from '../modules/pos/pos.controller';
 import { firmRouter } from '../modules/firm/firm.controller';
 import { supplierRouter } from '../modules/suppliers/supplier.controller';
+import { auditRouter } from '../modules/audit/audit.controller';
 
 export const apiRouter = Router();
 
@@ -59,4 +60,5 @@ apiRouter.use('/bulk-imports', bulkImportRouter);
 apiRouter.use('/pos-devices', posRouter);
 apiRouter.use('/firm', firmRouter);
 apiRouter.use('/suppliers', supplierRouter);
+apiRouter.use('/audit', auditRouter);
 apiRouter.use('/dashboard', dashboardRouter);

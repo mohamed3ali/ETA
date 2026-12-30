@@ -50,7 +50,13 @@ export const mapInvoiceToEta = (
     const taxRate = Number(item.taxRate);
     const taxType = item.taxType || 'T1';
     const isWithholding = taxType === 'T4';
-    const lineTotal = isWithholding ? round(netTotal - taxAmount) : round(netTotal + taxAmount);
+    const extraWhtRate = isWithholding ? 0 : Number(item.withholdingRate ?? 0);
+    const extraWhtAmount = isWithholding
+      ? 0
+      : round(Number(item.withholdingAmount ?? 0) * exchangeRate);
+    const lineTotal = isWithholding
+      ? round(netTotal - taxAmount)
+      : round(netTotal + taxAmount - extraWhtAmount);
     const subType =
       item.taxSubType ||
       (taxType === 'T4' ? 'W001' : taxRate === 0 ? 'V001' : 'V009');
@@ -61,6 +67,28 @@ export const mapInvoiceToEta = (
     totalAmount = round(totalAmount + lineTotal);
 
     taxTotalsMap.set(taxType, round((taxTotalsMap.get(taxType) ?? 0) + taxAmount));
+    if (extraWhtRate > 0 && extraWhtAmount > 0) {
+      taxTotalsMap.set('T4', round((taxTotalsMap.get('T4') ?? 0) + extraWhtAmount));
+    }
+
+    const taxableItems = [
+      {
+        taxType,
+        subType,
+        rate: taxRate,
+        amount: taxAmount,
+      },
+      ...(extraWhtRate > 0 && extraWhtAmount > 0
+        ? [
+            {
+              taxType: 'T4',
+              subType: 'W001',
+              rate: extraWhtRate,
+              amount: extraWhtAmount,
+            },
+          ]
+        : []),
+    ];
 
     return {
       description: item.description,
@@ -86,16 +114,12 @@ export const mapInvoiceToEta = (
         rate: 0,
         amount: discountEgp,
       },
-      taxableItems: [
-        {
-          taxType,
-          subType,
-          rate: taxRate,
-          amount: taxAmount,
-        },
-      ],
+      taxableItems,
     };
   });
+
+  const extraDiscountAmount = round(Number(invoice.extraDiscount ?? 0) * exchangeRate);
+  totalAmount = round(Math.max(0, totalAmount - extraDiscountAmount));
 
   const taxTotals = Array.from(taxTotalsMap.entries()).map(([taxType, amount]) => ({
     taxType,
@@ -140,7 +164,7 @@ export const mapInvoiceToEta = (
         ? taxTotals
         : [{ taxType: 'T1', amount: round(Math.abs(Number(invoice.totalTax)) * exchangeRate) }],
     totalAmount,
-    extraDiscountAmount: 0,
+    extraDiscountAmount,
     totalItemsDiscountAmount: 0,
     ...(isCreditOrDebit && refUuid ? { references: [refUuid] } : {}),
   };

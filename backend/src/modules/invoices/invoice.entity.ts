@@ -65,6 +65,9 @@ export class Invoice extends BaseEntity {
   totalDiscount!: number;
 
   @Column({ type: 'decimal', precision: 18, scale: 4, default: 0 })
+  extraDiscount!: number;
+
+  @Column({ type: 'decimal', precision: 18, scale: 4, default: 0 })
   totalTax!: number;
 
   @Column({ type: 'decimal', precision: 18, scale: 4, default: 0 })

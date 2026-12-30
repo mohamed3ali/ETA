@@ -1,5 +1,7 @@
 import { Router } from 'express';
-import { requireAuth } from '../auth/auth.middleware';
+import { requireAuth, requireRoles } from '../auth/auth.middleware';
+import { UserRole } from '../users/user-role';
+import { auditService } from '../audit/audit.service';
 import { requireFeature } from '../subscriptions/subscription.middleware';
 import { validate } from '../../common/middleware/validate';
 import { asyncHandler } from '../../common/utils/asyncHandler';
@@ -48,6 +50,7 @@ form41Router.put(
 
 form41Router.delete(
   '/entry/:id',
+  requireRoles(UserRole.OWNER, UserRole.ADMIN, UserRole.ACCOUNTANT),
   asyncHandler(async (req, res) => {
     const data = await form41Service.deleteEntry(req.user!.companyId, req.params.id);
     res.json({ success: true, data });
@@ -56,20 +59,36 @@ form41Router.delete(
 
 form41Router.post(
   '/mark-filed',
+  requireRoles(UserRole.OWNER, UserRole.ADMIN, UserRole.ACCOUNTANT),
   validate(markForm41FiledSchema),
   asyncHandler(async (req, res) => {
     const { year, quarter } = req.body;
     const data = await form41Service.markFiled(req.user!.companyId, year, quarter);
+    void auditService.record({
+      companyId: req.user!.companyId,
+      userId: req.user!.sub,
+      action: 'form41.filed',
+      resource: 'form41',
+      meta: { year, quarter },
+    });
     res.json({ success: true, data });
   }),
 );
 
 form41Router.patch(
   '/status',
+  requireRoles(UserRole.OWNER, UserRole.ADMIN, UserRole.ACCOUNTANT),
   validate(updateForm41StatusSchema),
   asyncHandler(async (req, res) => {
     const { year, quarter, status } = req.body;
     const data = await form41Service.updateStatus(req.user!.companyId, year, quarter, status);
+    void auditService.record({
+      companyId: req.user!.companyId,
+      userId: req.user!.sub,
+      action: 'form41.status_changed',
+      resource: 'form41',
+      meta: { year, quarter, status },
+    });
     res.json({ success: true, data });
   }),
 );

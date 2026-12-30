@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Pencil, Trash2, Search } from 'lucide-react';
+import Link from 'next/link';
+import { Plus, Pencil, Trash2, Search, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -175,6 +176,11 @@ export default function CustomersPage() {
                   <TableCell>{c.email ?? '—'}</TableCell>
                   <TableCell>{c.phone ?? '—'}</TableCell>
                   <TableCell className="flex justify-end gap-1">
+                    <Button asChild variant="ghost" size="icon" title="كشف حساب العميل">
+                      <Link href={`/customers/${c.id}/statement`}>
+                        <FileSpreadsheet className="h-4 w-4 text-primary" />
+                      </Link>
+                    </Button>
                     <Button variant="ghost" size="icon" onClick={() => openEdit(c)}>
                       <Pencil className="h-4 w-4" />
                     </Button>
