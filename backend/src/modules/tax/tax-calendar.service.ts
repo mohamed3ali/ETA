@@ -2,10 +2,12 @@ import dayjs from 'dayjs';
 import { AppDataSource } from '../../database/data-source';
 import { VatReturn } from './vat-return.entity';
 import { Form41Return } from './form41-return.entity';
+import { Company } from '../companies/company.entity';
 import {
   TaxFilingStatus,
   vatDeadline,
   form41Deadline,
+  quarterEndDate,
   deadlineStatus,
   type Quarter,
   type CalendarItemStatus,
@@ -28,16 +30,28 @@ export const taxCalendarService = {
   async list(companyId: string): Promise<TaxCalendarItem[]> {
     const items: TaxCalendarItem[] = [];
     const today = dayjs();
+    const company = await AppDataSource.getRepository(Company).findOne({
+      where: { id: companyId },
+      select: ['id', 'createdAt', 'operatingMode'],
+    });
+    if (company?.operatingMode === 'standalone') {
+      return [];
+    }
+    const companyStartMonth = dayjs(company?.createdAt ?? today).startOf('month');
+
     const vatRepo = AppDataSource.getRepository(VatReturn);
     const form41Repo = AppDataSource.getRepository(Form41Return);
 
-    // VAT: current month + previous 2 months
+    // VAT: current month + previous 2 months (skip periods before company joined unless already created)
     for (let i = 0; i < 3; i++) {
       const d = today.subtract(i, 'month');
       const year = d.year();
       const month = d.month() + 1;
       const deadline = vatDeadline(year, month);
       const row = await vatRepo.findOne({ where: { companyId, year, month } });
+      if (!row && d.endOf('month').isBefore(companyStartMonth)) {
+        continue;
+      }
       const filed = row?.status === TaxFilingStatus.FILED;
       const monthName = d.locale('ar').format('MMMM YYYY');
       items.push({
@@ -65,6 +79,9 @@ export const taxCalendarService = {
     for (const quarter of quarters) {
       const deadline = form41Deadline(year, quarter);
       const row = await form41Repo.findOne({ where: { companyId, year, quarter } });
+      if (!row && quarterEndDate(year, quarter).isBefore(companyStartMonth)) {
+        continue;
+      }
       const filed = row?.status === TaxFilingStatus.FILED;
       items.push({
         id: `form41-${year}-${quarter}`,
