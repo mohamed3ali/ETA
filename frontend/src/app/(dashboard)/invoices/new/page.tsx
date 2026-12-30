@@ -209,126 +209,164 @@ export default function NewInvoicePage() {
           <CardHeader>
             <CardTitle>{t('newInvoice.lineItems')}</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {items.map((it, idx) => (
-              <div key={idx} className="grid gap-2 rounded-md border p-3 md:grid-cols-12">
-                <div className="md:col-span-4">
-                  <Label className="text-xs">{t('newInvoice.product')}</Label>
-                  <Select
-                    value={it.productId ?? ''}
-                    onValueChange={(v) => onPickProduct(idx, v)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t('newInvoice.productPh')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {products.data?.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.name} ({p.sku})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="md:col-span-3">
-                  <Label className="text-xs">{t('newInvoice.description')}</Label>
-                  <Input
-                    value={it.description}
-                    onChange={(e) => setItem(idx, { description: e.target.value })}
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <Label className="text-xs">نوع الضريبة</Label>
-                  <Select
-                    value={
-                      it.taxType === 'T4'
-                        ? 'T4'
-                        : it.taxType === 'T2'
-                          ? 'T2'
-                          : Number(it.taxRate) === 0
-                            ? 'V001'
-                            : 'T1'
-                    }
-                    onValueChange={(v) => {
-                      if (v === 'V001') {
-                        setItem(idx, { taxType: 'T1', taxSubType: 'V001', taxRate: 0 });
-                      } else if (v === 'T4') {
-                        setItem(idx, { taxType: 'T4', taxSubType: 'W001', taxRate: 1 });
-                      } else if (v === 'T2') {
-                        setItem(idx, { taxType: 'T2', taxSubType: 'Tbl01', taxRate: 5 });
-                      } else {
-                        setItem(idx, { taxType: 'T1', taxSubType: 'V009', taxRate: 14 });
-                      }
-                    }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="T1">ق.م 14% (T1)</SelectItem>
-                      <SelectItem value="V001">معفى 0% (V001)</SelectItem>
-                      <SelectItem value="T4">خصم وتحصيل (T4)</SelectItem>
-                      <SelectItem value="T2">ضريبة جدول (T2)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="md:col-span-1">
-                  <Label className="text-xs">{t('newInvoice.qty')}</Label>
-                  <Input
-                    type="number"
-                    value={it.quantity}
-                    onChange={(e) => setItem(idx, { quantity: Number(e.target.value) })}
-                  />
-                </div>
-                <div className="md:col-span-1">
-                  <Label className="text-xs">{t('newInvoice.price')}</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={it.unitPrice}
-                    onChange={(e) => setItem(idx, { unitPrice: Number(e.target.value) })}
-                  />
-                </div>
-                <div className="md:col-span-1">
-                  <Label className="text-xs">{t('newInvoice.vat')}</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={it.taxRate}
-                    onChange={(e) => setItem(idx, { taxRate: Number(e.target.value) })}
-                  />
-                </div>
-                {it.taxType !== 'T4' && (
-                  <div className="md:col-span-2">
-                    <Label className="text-xs">خصم من المنبع T4 %</Label>
-                    <Select
-                      value={String(it.withholdingRate ?? 0)}
-                      onValueChange={(v) => setItem(idx, { withholdingRate: Number(v) })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="0">بدون (0%)</SelectItem>
-                        <SelectItem value="1">توريدات / مقاولات (1%)</SelectItem>
-                        <SelectItem value="3">خدمات (3%)</SelectItem>
-                        <SelectItem value="5">أتعاب مهنية (5%)</SelectItem>
-                      </SelectContent>
-                    </Select>
+          <CardContent className="space-y-4">
+            {items.map((it, idx) => {
+              const gross = Number(it.quantity || 0) * Number(it.unitPrice || 0);
+              const net = gross - Number(it.discount || 0);
+              const tax = (net * Number(it.taxRate || 0)) / 100;
+              const wht = it.taxType === 'T4' ? 0 : (net * Number(it.withholdingRate || 0)) / 100;
+              const lineTotal = it.taxType === 'T4' ? net - tax : net + tax - wht;
+
+              return (
+                <div key={idx} className="space-y-3 rounded-xl border bg-muted/20 p-4">
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <span className="text-xs font-semibold text-muted-foreground">
+                      البند #{idx + 1}
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs font-semibold text-primary">
+                        الإجمالي: {formatCurrency(lineTotal)}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        onClick={() => setItems(items.filter((_, i) => i !== idx))}
+                        disabled={items.length === 1}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
                   </div>
-                )}
-                <div className="flex items-end md:col-span-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setItems(items.filter((_, i) => i !== idx))}
-                    disabled={items.length === 1}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+
+                  <div className="grid gap-3 sm:grid-cols-12">
+                    <div className="sm:col-span-5">
+                      <Label className="text-xs">{t('newInvoice.product')}</Label>
+                      <Select
+                        value={it.productId ?? ''}
+                        onValueChange={(v) => onPickProduct(idx, v)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder={t('newInvoice.productPh')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {products.data?.map((p) => (
+                            <SelectItem key={p.id} value={p.id}>
+                              {p.name} ({p.sku})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="sm:col-span-7">
+                      <Label className="text-xs">{t('newInvoice.description')}</Label>
+                      <Input
+                        value={it.description}
+                        onChange={(e) => setItem(idx, { description: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+                    <div>
+                      <Label className="text-xs">{t('newInvoice.qty')}</Label>
+                      <Input
+                        dir="ltr"
+                        type="number"
+                        step="0.01"
+                        value={it.quantity}
+                        onChange={(e) => setItem(idx, { quantity: Number(e.target.value) })}
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">{t('newInvoice.price')}</Label>
+                      <Input
+                        dir="ltr"
+                        type="number"
+                        step="0.01"
+                        value={it.unitPrice}
+                        onChange={(e) => setItem(idx, { unitPrice: Number(e.target.value) })}
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">{t('newInvoice.discount')}</Label>
+                      <Input
+                        dir="ltr"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={it.discount}
+                        onChange={(e) => setItem(idx, { discount: Number(e.target.value) })}
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">نوع الضريبة</Label>
+                      <Select
+                        value={
+                          it.taxType === 'T4'
+                            ? 'T4'
+                            : it.taxType === 'T2'
+                              ? 'T2'
+                              : Number(it.taxRate) === 0
+                                ? 'V001'
+                                : 'T1'
+                        }
+                        onValueChange={(v) => {
+                          if (v === 'V001') {
+                            setItem(idx, { taxType: 'T1', taxSubType: 'V001', taxRate: 0 });
+                          } else if (v === 'T4') {
+                            setItem(idx, { taxType: 'T4', taxSubType: 'W001', taxRate: 1 });
+                          } else if (v === 'T2') {
+                            setItem(idx, { taxType: 'T2', taxSubType: 'Tbl01', taxRate: 5 });
+                          } else {
+                            setItem(idx, { taxType: 'T1', taxSubType: 'V009', taxRate: 14 });
+                          }
+                        }}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="T1">ق.م 14% (T1)</SelectItem>
+                          <SelectItem value="V001">معفى 0% (V001)</SelectItem>
+                          <SelectItem value="T4">خصم وتحصيل (T4)</SelectItem>
+                          <SelectItem value="T2">ضريبة جدول (T2)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label className="text-xs">{t('newInvoice.vat')}</Label>
+                      <Input
+                        dir="ltr"
+                        type="number"
+                        step="0.01"
+                        value={it.taxRate}
+                        onChange={(e) => setItem(idx, { taxRate: Number(e.target.value) })}
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs">خصم من المنبع T4</Label>
+                      <Select
+                        disabled={it.taxType === 'T4'}
+                        value={String(it.withholdingRate ?? 0)}
+                        onValueChange={(v) => setItem(idx, { withholdingRate: Number(v) })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="0">بدون (0%)</SelectItem>
+                          <SelectItem value="1">1%</SelectItem>
+                          <SelectItem value="3">3%</SelectItem>
+                          <SelectItem value="5">5%</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
             <Button variant="outline" onClick={() => setItems([...items, { ...blankItem }])}>
               <Plus className="me-2 h-4 w-4" /> {t('newInvoice.addLine')}
             </Button>

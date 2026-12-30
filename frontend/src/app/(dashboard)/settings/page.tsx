@@ -28,6 +28,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useT, useFormatters } from '@/lib/i18n';
+import {
+  ETA_AGENT_DOWNLOAD_URL,
+  fetchAgentHealth,
+  type EtaAgentHealth,
+} from '@/lib/eta-agent';
+import { Download, RefreshCw, ShieldCheck } from 'lucide-react';
 
 const companySchema = z.object({
   name: z.string().min(2),
@@ -346,6 +352,8 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      <EtaSignerCard />
+
       {notif && (
         <Card>
           <CardHeader>
@@ -610,6 +618,72 @@ function SubscriptionCard({
             </div>
           </>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function EtaSignerCard() {
+  const [health, setHealth] = useState<EtaAgentHealth | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  const check = async () => {
+    setChecking(true);
+    try {
+      const h = await fetchAgentHealth(1500);
+      setHealth(h);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  useEffect(() => {
+    void check();
+  }, []);
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-primary" />
+            <CardTitle>برنامج الختم الإلكتروني (EtaSigner.exe)</CardTitle>
+          </div>
+          <span
+            className={
+              health
+                ? 'rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-700'
+                : 'rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-700'
+            }
+          >
+            {health
+              ? health.tokenConnected
+                ? `متصل والتوكين جاهز (${health.certificateRin ?? '—'})`
+                : 'البرنامج متصل — وصّل فلاشة التوكين'
+              : 'غير متصل على هذا الجهاز'}
+          </span>
+        </div>
+        <CardDescription>
+          لتوقيع الفواتير الإلكترونية محلياً باستخدام USB Token (Egypt Trust / مصر للمقاصة). يعمل في الخلفية بجانب ساعة الويندوز (System Tray) دون نافذة رئيسية.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          <Button asChild>
+            <a href={ETA_AGENT_DOWNLOAD_URL} download="EtaSigner.exe">
+              <Download className="me-2 h-4 w-4" />
+              تنزيل برنامج الختم (EtaSigner.exe)
+            </a>
+          </Button>
+          <Button type="button" variant="outline" onClick={check} disabled={checking}>
+            <RefreshCw className={`me-2 h-4 w-4 ${checking ? 'animate-spin' : ''}`} />
+            فحص الاتصال
+          </Button>
+        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          • بعد التشغيل لأول مرة، إذا ظهر تحذير Windows اضغط <strong>More info</strong> ثم <strong>Run anyway</strong>.<br />
+          • البرنامج يشتغل في الخلفية: افتح السهم <strong>^</strong> بجانب الساعة أسفل الشاشة لتجد أيقونة الدرع (ETA Signer).
+        </p>
       </CardContent>
     </Card>
   );
