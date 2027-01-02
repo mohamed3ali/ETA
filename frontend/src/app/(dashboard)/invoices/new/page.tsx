@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Plus, Trash2, Loader2 } from 'lucide-react';
@@ -66,12 +66,12 @@ const blankItem: Item = {
   withholdingRate: 0,
 };
 
-export default function NewInvoicePage() {
+function NewInvoiceContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const t = useT();
   const { formatCurrency } = useFormatters();
-  const isReceipt = searchParams.get('type') === 'r';
+  const isReceipt = searchParams?.get('type') === 'r';
   const [docType, setDocType] = useState<'i' | 'c' | 'd' | 'r'>(isReceipt ? 'r' : 'i');
   const [referencedEtaUuid, setReferencedEtaUuid] = useState('');
   const [extraDiscount, setExtraDiscount] = useState<number>(0);
@@ -574,5 +574,19 @@ export default function NewInvoicePage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+export default function NewInvoicePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      }
+    >
+      <NewInvoiceContent />
+    </Suspense>
   );
 }

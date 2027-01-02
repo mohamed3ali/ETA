@@ -18,6 +18,7 @@ public static class Pkcs11TokenService
     private static readonly string[] KnownPkcs11Paths =
     {
         @"C:\Windows\System32\eps2003csp11.dll",
+        @"C:\Windows\System32\eps2003csp11_s.dll",
         @"C:\Windows\SysWOW64\eps2003csp11.dll",
         @"C:\Windows\System32\eTPKCS11.dll",
         @"C:\Windows\SysWOW64\eTPKCS11.dll",
@@ -58,21 +59,23 @@ public static class Pkcs11TokenService
         if (slots.Count == 0)
             return null;
 
-        var slot = slots[0];
-        var tokenInfo = slot.GetTokenInfo();
-        using var session = slot.OpenSession(SessionType.ReadOnly);
-
-        foreach (var (x509, _) in EnumerateCertificates(session))
+        foreach (var slot in slots)
         {
-            var rin = ExtractRin(x509.Subject);
-            if (rin is null)
-                continue;
+            var tokenInfo = slot.GetTokenInfo();
+            using var session = slot.OpenSession(SessionType.ReadOnly);
 
-            return new TokenInfo(
-                rin,
-                x509.Subject,
-                x509.NotAfter,
-                tokenInfo.Label?.Trim() ?? "USB Token");
+            foreach (var (x509, _) in EnumerateCertificates(session))
+            {
+                var rin = ExtractRin(x509.Subject);
+                if (rin is null)
+                    continue;
+
+                return new TokenInfo(
+                    rin,
+                    x509.Subject,
+                    x509.NotAfter,
+                    tokenInfo.Label?.Trim() ?? "USB Token");
+            }
         }
 
         return null;
