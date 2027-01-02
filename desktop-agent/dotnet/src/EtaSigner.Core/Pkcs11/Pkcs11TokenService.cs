@@ -15,8 +15,33 @@ public static class Pkcs11TokenService
 {
     private static readonly Pkcs11InteropFactories Factories = new();
 
-    public static string? LibraryPath =>
-        Environment.GetEnvironmentVariable("PKCS11_LIB");
+    private static readonly string[] KnownPkcs11Paths =
+    {
+        @"C:\Windows\System32\eps2003csp11.dll",
+        @"C:\Windows\SysWOW64\eps2003csp11.dll",
+        @"C:\Windows\System32\eTPKCS11.dll",
+        @"C:\Windows\SysWOW64\eTPKCS11.dll",
+        @"C:\Windows\System32\shuttleCsp11_3003.dll",
+        @"C:\Windows\SysWOW64\shuttleCsp11_3003.dll",
+        @"C:\Windows\System32\aetpkss1.dll",
+        @"C:\Windows\System32\cvP11.dll",
+    };
+
+    public static string? LibraryPath
+    {
+        get
+        {
+            var envPath = Environment.GetEnvironmentVariable("PKCS11_LIB");
+            if (!string.IsNullOrWhiteSpace(envPath) && File.Exists(envPath))
+                return envPath;
+            foreach (var candidate in KnownPkcs11Paths)
+            {
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+            return null;
+        }
+    }
 
     public static bool IsConfigured => !string.IsNullOrWhiteSpace(LibraryPath);
 
@@ -37,13 +62,10 @@ public static class Pkcs11TokenService
         var tokenInfo = slot.GetTokenInfo();
         using var session = slot.OpenSession(SessionType.ReadOnly);
 
-        foreach (var (x509, certId) in EnumerateCertificates(session))
+        foreach (var (x509, _) in EnumerateCertificates(session))
         {
             var rin = ExtractRin(x509.Subject);
             if (rin is null)
-                continue;
-
-            if (!HasPrivateKey(session, certId))
                 continue;
 
             return new TokenInfo(
@@ -122,6 +144,11 @@ public static class Pkcs11TokenService
 
     internal static string? ExtractRin(string subject)
     {
+        // Egypt Trust G7 & modern ETA eSeal certs store RIN as OID.2.5.4.97=VATEG-123456789
+        var vateg = Regex.Match(subject, @"VATEG-(\d{9,})", RegexOptions.IgnoreCase);
+        if (vateg.Success)
+            return vateg.Groups[1].Value;
+
         var serial = Regex.Match(subject, @"serialNumber=(\d+)", RegexOptions.IgnoreCase);
         if (serial.Success)
             return serial.Groups[1].Value;

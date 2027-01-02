@@ -128,7 +128,8 @@ interface PaymentRow {
 }
 
 export default function InvoiceDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  const params = useParams<{ id: string }>();
+  const id = params?.id ?? '';
   const router = useRouter();
   const qc = useQueryClient();
   const t = useT();
@@ -137,6 +138,7 @@ export default function InvoiceDetailPage() {
 
   const query = useQuery({
     queryKey: ['invoice', id],
+    enabled: !!id,
     queryFn: async () =>
       (await api.get<{ data: InvoiceDetail }>(`/invoices/${id}`)).data.data,
   });
