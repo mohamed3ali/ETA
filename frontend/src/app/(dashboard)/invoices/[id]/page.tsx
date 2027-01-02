@@ -417,15 +417,19 @@ export default function InvoiceDetailPage() {
                 available={agent.available}
                 tokenConnected={agent.tokenConnected}
               />
-              <Button onClick={onSubmitClick} disabled={submitting}>
-                {submitting ? (
-                  <Loader2 className="me-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="me-2 h-4 w-4 rtl-flip" />
-                )}
-                {agent.available && agent.tokenConnected
-                  ? t('invoice.submitSigned')
-                  : t('invoice.submit')}
+              <Button onClick={onSubmitClick} disabled={submitting} translate="no">
+                <span className="inline-flex items-center">
+                  {submitting ? (
+                    <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="me-2 h-4 w-4 rtl-flip" />
+                  )}
+                </span>
+                <span>
+                  {agent.available && agent.tokenConnected
+                    ? t('invoice.submitSigned')
+                    : t('invoice.submit')}
+                </span>
               </Button>
             </>
           )}
@@ -443,15 +447,20 @@ export default function InvoiceDetailPage() {
                     : retry.mutate()
                 }
                 disabled={submitting || retry.isPending || signAndSubmit.isPending}
+                translate="no"
               >
-                {(submitting || retry.isPending || signAndSubmit.isPending) ? (
-                  <Loader2 className="me-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <RefreshCw className="me-2 h-4 w-4" />
-                )}
-                {agent.available && agent.tokenConnected
-                  ? t('invoice.submitSigned')
-                  : t('invoice.retry')}
+                <span className="inline-flex items-center">
+                  {(submitting || retry.isPending || signAndSubmit.isPending) ? (
+                    <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <RefreshCw className="me-2 h-4 w-4" />
+                  )}
+                </span>
+                <span>
+                  {agent.available && agent.tokenConnected
+                    ? t('invoice.submitSigned')
+                    : t('invoice.retry')}
+                </span>
               </Button>
             </>
           )}
@@ -981,6 +990,7 @@ function EtaAgentStatusBadge({
       : t('agent.notDetected');
   return (
     <span
+      translate="no"
       className={cn(
         'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium',
         ok
@@ -990,7 +1000,7 @@ function EtaAgentStatusBadge({
       title={label}
     >
       <Icon className="h-3.5 w-3.5" />
-      {label}
+      <span>{label}</span>
     </span>
   );
 }
